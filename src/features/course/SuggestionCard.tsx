@@ -1,23 +1,8 @@
 import { LiveSelly } from '@/components/mascot/LiveSelly';
 import { t } from '@/copy/id';
-import { ceilScore, type CourseSummary, type Insight, type Suggestions } from '@/lib/grading';
+import { ceilScore, type CourseSummary, type Suggestions } from '@/lib/grading';
 import { formatNumber } from '@/lib/numbers';
-
-const insightText = (i: Insight): string => {
-  if (i.kind === 'item-needed') {
-    const score = formatNumber(i.score);
-    return t.summary.insightItem(
-      i.letter,
-      i.itemName,
-      i.max === 100 ? score : `${score} dari ${formatNumber(i.max)}`,
-    );
-  }
-  if (i.kind === 'steady') return t.summary.insightSteady(i.componentName, i.decade);
-  return t.summary.insightExams(
-    i.names.join(` ${t.summary.and} `),
-    formatNumber(Math.round(i.percent)),
-  );
-};
+import { insightText } from './insightText';
 
 /** "Saran Selly": the realistic grade, the try-hard challenge and up to two hints. */
 export function SuggestionCard({

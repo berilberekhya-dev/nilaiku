@@ -63,3 +63,18 @@ test('an unknown address shows a friendly page with a way home', async ({ page }
   await page.getByRole('link', { name: 'Ke Beranda' }).click();
   await expect(page).toHaveURL((url) => url.pathname === '/');
 });
+
+test('a page that cannot load shows a soft error card and the menu still works', async ({
+  page,
+}) => {
+  await seedProfile(page);
+  await page.route('**/features/settings/SettingsPage.tsx*', (route) => route.abort());
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Pengaturan' }).first().click();
+  const card = page.getByRole('alert');
+  await expect(card.getByText('Halaman ini belum bisa dibuka')).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Muat ulang' })).toBeVisible();
+  // the rest of the app is untouched
+  await page.getByRole('link', { name: 'Beranda' }).first().click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Tes');
+});

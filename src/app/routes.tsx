@@ -5,6 +5,7 @@ import { OnboardingPage } from '@/features/onboarding/OnboardingPage';
 import { AppShell } from './AppShell';
 import { NotFoundPage } from './NotFoundPage';
 import { RequireOnboarded } from './RequireOnboarded';
+import { RouteError } from './RouteError';
 import { Root } from './Root';
 import {
   CourseDetailPage,
@@ -21,6 +22,7 @@ import {
 export const routes: RouteObject[] = [
   {
     element: <Root />,
+    errorElement: <RouteError />,
     children: [
       { path: '/masuk', element: <SignInPage /> },
       { path: '/mulai', element: <OnboardingPage /> },
@@ -30,15 +32,21 @@ export const routes: RouteObject[] = [
           {
             element: <AppShell />,
             children: [
-              { index: true, element: <HomePage /> },
-              { path: 'nilai', element: <SemesterListPage /> },
-              { path: 'nilai/:semesterId', element: <SemesterDetailPage /> },
-              { path: 'nilai/:semesterId/:courseId', element: <CourseDetailPage /> },
-              { path: 'tugas', element: <TasksPage /> },
-              { path: 'santai', element: <PlayRoomPage /> },
-              { path: 'pengaturan', element: <SettingsPage /> },
-              { path: 'privasi', element: <PrivacyPage /> },
-              { path: '*', element: <NotFoundPage /> },
+              {
+                // a page that breaks shows its error here, with the menu still around it
+                errorElement: <RouteError />,
+                children: [
+                  { index: true, element: <HomePage /> },
+                  { path: 'nilai', element: <SemesterListPage /> },
+                  { path: 'nilai/:semesterId', element: <SemesterDetailPage /> },
+                  { path: 'nilai/:semesterId/:courseId', element: <CourseDetailPage /> },
+                  { path: 'tugas', element: <TasksPage /> },
+                  { path: 'santai', element: <PlayRoomPage /> },
+                  { path: 'pengaturan', element: <SettingsPage /> },
+                  { path: 'privasi', element: <PrivacyPage /> },
+                  { path: '*', element: <NotFoundPage /> },
+                ],
+              },
             ],
           },
         ],

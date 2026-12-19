@@ -5,12 +5,15 @@ import { buttonClass } from '@/components/ui/buttonClass';
 import { t } from '@/copy/id';
 import { useGradingSettings, useProfile, useSemesterTrees } from '@/db/hooks';
 import { pickActiveSemester } from '@/lib/activeSemester';
+import { insightOfDay } from '@/lib/dayInsight';
 import { greeting } from '@/lib/dates';
 import { semesterStats } from '@/lib/stats';
 import { doneThisWeek } from '@/lib/tasks';
 import { useCourseInfos, useTasks } from '@/features/tasks/useTasks';
+import { useUi } from '@/store/ui';
 import { CourseStrip } from './CourseStrip';
 import { InstallBanner } from './InstallBanner';
+import { InsightCard } from './InsightCard';
 import { IpsHeroCard } from './IpsHeroCard';
 import { SproutWidget } from './SproutWidget';
 import { TodayTasks } from './TodayTasks';
@@ -29,6 +32,8 @@ export function HomePage() {
     [semesters, settings],
   );
   const active = semesters ? pickActiveSemester(semesters) : null;
+  const distribution = useUi((s) => s.distribution);
+  const insight = active ? insightOfDay(active, new Date(), distribution, settings) : null;
 
   return (
     <section className="grid gap-6">
@@ -51,6 +56,7 @@ export function HomePage() {
           history={(semesters ?? []).flatMap((s) => stats.perSemester[s.id]!.projected.value ?? [])}
         />
       )}
+      {insight && <InsightCard insight={insight} />}
       {active && active.courses.length > 0 && (
         <CourseStrip courses={active.courses} settings={settings} />
       )}

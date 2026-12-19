@@ -133,3 +133,35 @@ test('the Target IPS helper says so when the projection already reaches the targ
   await page.getByLabel('Target IPS').press('Enter');
   await expect(page.getByText('IPS proyeksimu sudah 3,50. Target tercapai')).toBeVisible();
 });
+
+test('Beranda gives one line of advice: the closest exam and the score it needs', async ({
+  page,
+}) => {
+  await seedProfile(page);
+  await loadSample(page);
+  // the UAS Tulis of the sample course is due in 3 days
+  await page.evaluate(async () => {
+    const api = (window as unknown as { nilaiku: typeof import('../src/dev').nilaiku }).nilaiku;
+    const due = new Date();
+    due.setDate(due.getDate() + 3);
+    const iso = `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, '0')}-${String(due.getDate()).padStart(2, '0')}`;
+    const uas = (await api.db.items.toArray()).find((i) => i.name === 'UAS Tulis')!;
+    await api.updateItem(uas.id, { dueDate: iso });
+  });
+  await page.goto('/');
+  const card = page.getByRole('region', { name: 'Insight hari ini' });
+  await expect(card).toContainText(
+    'UAS Tulis Kimia Dasar tinggal 3 hari lagi. Target 81 untuk dapat A.',
+  );
+});
+
+test('without any due date Beranda still gives a hint from the suggestion engine', async ({
+  page,
+}) => {
+  await seedProfile(page);
+  await loadSample(page);
+  await page.goto('/');
+  const card = page.getByRole('region', { name: 'Insight hari ini' });
+  await expect(card).toBeVisible();
+  await expect(card).toContainText(/\S{5}/);
+});

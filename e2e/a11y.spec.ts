@@ -5,20 +5,36 @@ import { loadSample, seedProfile } from './helpers';
 
 type Api = { nilaiku: Nilaiku };
 
-/** Waits until the fades are done (axe reads colors, and a half faded text looks low in contrast). */
-const settle = (page: Page) =>
-  page.waitForFunction(
-    () =>
-      document
-        .getAnimations()
-        .every(
-          (a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity,
-        ) &&
-      // Motion fades with inline styles
-      [...document.querySelectorAll<HTMLElement>('#root [style*="opacity"]')].every(
-        (el) => getComputedStyle(el).opacity === '1',
+/**
+ * Waits until nothing is fading or sliding any more (axe reads colors, and a half faded text
+ * looks low in contrast): CSS animations are done, and Motion's inline opacity and transform stop changing.
+ */
+async function settle(page: Page) {
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity,
       ),
   );
+  const look = () =>
+    page.evaluate(() =>
+      [
+        ...document.querySelectorAll<HTMLElement>(
+          '#root [style*="opacity"], #root [style*="transform"]',
+        ),
+      ]
+        .map((el) => `${getComputedStyle(el).opacity} ${getComputedStyle(el).transform}`)
+        .join('|'),
+    );
+  let before = await look();
+  for (let i = 0; i < 40; i++) {
+    await page.waitForTimeout(150);
+    const now = await look();
+    if (now === before) return;
+    before = now;
+  }
+}
 
 /** Serious and critical problems on the page right now, as short readable lines. */
 async function problems(page: Page): Promise<string[]> {

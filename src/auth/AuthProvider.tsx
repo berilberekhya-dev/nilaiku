@@ -61,6 +61,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     configured: supabase !== null,
     status: session === undefined ? 'loading' : session ? 'signedIn' : 'guest',
     email: session?.user.email ?? null,
+    googleEnabled: supabase !== null && import.meta.env.VITE_GOOGLE_SIGN_IN === 'true',
+    signInWithGoogle: async () => {
+      if (!supabase) return 'not configured';
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: `${window.location.origin}/` },
+      });
+      return error ? error.message : null;
+    },
     signInWithEmail: async (email) => {
       if (!supabase) return 'not configured';
       const { error } = await supabase.auth.signInWithOtp({

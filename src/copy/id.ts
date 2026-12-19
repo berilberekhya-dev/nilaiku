@@ -43,6 +43,12 @@ export const t = {
     loading: 'Memuat...',
   },
   errors: {
+    crashTitle: 'Ups, ada yang tidak beres',
+    crashBody: 'Datamu aman di perangkat ini. Coba muat ulang halamannya ya.',
+    offlineTitle: 'Halaman ini belum bisa dibuka',
+    offlineBody:
+      'Sepertinya tidak ada internet dan halaman ini belum tersimpan. Coba lagi saat online ya. Halaman lain tetap jalan.',
+    reload: 'Muat ulang',
     required: 'Isi dulu ya',
     number: (min: number, max?: number) =>
       max === undefined
@@ -78,6 +84,15 @@ export const t = {
     doneButton: 'Ke Beranda',
   },
   home: {
+    insightTitle: 'Insight hari ini',
+    insightDue: (item: string, course: string, when: string, score: string, letter: string) =>
+      `${item} ${course} ${when}. Target ${score} untuk dapat ${letter}.`,
+    insightWhen: {
+      today: 'hari ini',
+      tomorrow: 'besok',
+      days: (n: number) => `tinggal ${n} hari lagi`,
+      weeks: (n: number) => `tinggal ${n} minggu lagi`,
+    },
     greeting: (part: string, name: string) => `Selamat ${part}, ${name}!`,
     greetingEmoji: { pagi: '☀️', siang: '🌤️', sore: '🌇', malam: '🌙' },
     intro: 'Catat nilai, lihat prediksinya, dan kejar targetmu.',
@@ -360,6 +375,9 @@ export const t = {
     emailLabel: 'Email',
     emailPlaceholder: 'kamu@email.com',
     signInEmail: 'Masuk dengan email',
+    signInGoogle: 'Masuk dengan Google',
+    googleFailed: 'Belum bisa masuk dengan Google. Coba lagi, atau pakai email ya.',
+    or: 'atau',
     sending: 'Mengirim...',
     guest: 'Coba dulu tanpa akun',
     notConfigured:

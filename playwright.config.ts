@@ -50,7 +50,11 @@ export default defineConfig({
       command: `npm run dev -- --port ${AUTH_PORT} --strictPort --bypass-lock`,
       url: `http://localhost:${AUTH_PORT}`,
       reuseExistingServer: true,
-      env: { VITE_SUPABASE_URL: FAKE_SUPABASE, VITE_SUPABASE_ANON_KEY: 'test-anon-key' },
+      env: {
+        VITE_SUPABASE_URL: FAKE_SUPABASE,
+        VITE_SUPABASE_ANON_KEY: 'test-anon-key',
+        VITE_GOOGLE_SIGN_IN: 'true',
+      },
     },
     {
       command: `npm run build && npx vite preview --port ${PREVIEW_PORT} --strictPort`,

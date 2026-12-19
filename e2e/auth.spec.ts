@@ -205,3 +205,17 @@ test('the sign-in page has no serious or critical accessibility problems', async
       .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`),
   ).toEqual([]);
 });
+
+test('the Google button hands over to Google through Supabase', async ({ page }) => {
+  await mockBackend(page);
+  // the page leaves for Google: answer the hand-over ourselves and see what was asked
+  await page.route(`${API}/auth/v1/authorize*`, (route) =>
+    route.fulfill({ status: 200, contentType: 'text/html', body: '<p>Google</p>' }),
+  );
+  await page.goto('/masuk');
+  const asked = page.waitForRequest((r) => r.url().includes('/auth/v1/authorize'));
+  await page.getByRole('button', { name: 'Masuk dengan Google' }).click();
+  const url = new URL((await asked).url());
+  expect(url.searchParams.get('provider')).toBe('google');
+  expect(url.searchParams.get('redirect_to')).toBe('http://localhost:5174/');
+});

@@ -63,8 +63,8 @@ test('"gabungkan" keeps what is already here', async ({ page }, testInfo) => {
   await expect(page.getByText('Selesai! Datamu sudah masuk')).toBeVisible();
 
   await page.goto('/nilai');
-  await expect(page.getByText('Punyaku')).toBeVisible();
-  await expect(page.getByText('Contoh: Semester 1')).toBeVisible();
+  await expect(page.getByRole('link', { name: /Punyaku/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Contoh: Semester 1/ })).toBeVisible();
 });
 
 test('a file that is not a Nilaiku backup says so and what to do next', async ({ page }) => {
