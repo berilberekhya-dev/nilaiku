@@ -10,7 +10,7 @@ import { formatNumber } from '@/lib/numbers';
 import type { ComponentStat, ComponentTree } from '@/lib/grading';
 import { BulkAddDialog } from './BulkAddDialog';
 import { ComponentDialog } from './ComponentDialog';
-import { ItemRow } from './ItemRow';
+import { ItemRow, type ItemHint } from './ItemRow';
 
 const EPS = 1e-6;
 
@@ -18,10 +18,12 @@ export function ComponentAccordionItem({
   component,
   stat,
   weights,
+  hints,
 }: {
   component: ComponentTree;
   stat: ComponentStat;
   weights: Record<string, number>;
+  hints: Record<string, ItemHint>;
 }) {
   const custom = component.itemWeighting === 'custom';
   const customTotal = component.items.reduce((sum, i) => sum + (i.customWeight ?? 0), 0);
@@ -76,6 +78,7 @@ export function ComponentAccordionItem({
                 item={item}
                 component={component}
                 weight={weights[item.id] ?? 0}
+                hint={hints[item.id]}
               />
             ))}
           </ul>

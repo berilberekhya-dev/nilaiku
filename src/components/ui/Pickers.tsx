@@ -1,5 +1,5 @@
 import { t } from '@/copy/id';
-import { COLOR_KEYS, tone, type ColorKey } from '@/lib/colors';
+import { COLOR_KEYS, tone, type CourseColor } from '@/lib/colors';
 import { SCIENCE_EMOJIS } from '@/lib/emojis';
 
 const choice =
@@ -36,7 +36,7 @@ export function ColorPicker({
   onChange,
 }: {
   value: string;
-  onChange: (c: ColorKey) => void;
+  onChange: (c: CourseColor) => void;
 }) {
   return (
     <fieldset className="grid gap-1.5">

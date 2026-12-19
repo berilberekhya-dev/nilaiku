@@ -1,5 +1,6 @@
 import { Pencil } from 'lucide-react';
 import { NumberInput } from '@/components/ui/NumberInput';
+import { Slider } from '@/components/ui/Slider';
 import { t } from '@/copy/id';
 import { setScore, updateItem } from '@/db/repo';
 import type { Component, Item } from '@/db/types';
@@ -8,15 +9,23 @@ import { formatDay } from '@/lib/dates';
 import { formatNumber } from '@/lib/numbers';
 import { EditItemDialog } from './EditItemDialog';
 
+/** What the summary column adds to an open item: the needed score, or a simulation slider. */
+export interface ItemHint {
+  pill?: { text: string; safe: boolean };
+  plan?: { value: number; onChange: (v: number) => void };
+}
+
 export function ItemRow({
   item,
   component,
   weight,
+  hint,
 }: {
   item: Item;
   component: Component;
   /** Effective weight, percent of the whole course. */
   weight: number;
+  hint?: ItemHint;
 }) {
   const graded = item.score !== null;
   return (
@@ -38,7 +47,17 @@ export function ItemRow({
           </p>
         </div>
       </div>
-      <div className="flex items-start gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {hint?.pill && !hint.plan && (
+          <span
+            className={cx(
+              'inline-flex rounded-full border-2 border-dashed border-line px-3 py-1 text-sm font-bold',
+              hint.pill.safe ? 'bg-mint/40' : 'bg-sunshine/30',
+            )}
+          >
+            {hint.pill.text}
+          </span>
+        )}
         {component.itemWeighting === 'custom' && (
           <NumberInput
             aria-label={t.grades.itemCustomWeight(item.name)}
@@ -50,15 +69,29 @@ export function ItemRow({
             className="w-24"
           />
         )}
-        <NumberInput
-          aria-label={t.grades.itemScore(item.name)}
-          value={item.score}
-          onCommit={(v) => setScore(item.id, v)}
-          min={0}
-          max={item.maxScore}
-          suffix={t.grades.itemMax(formatNumber(item.maxScore))}
-          className="w-36"
-        />
+        {hint?.plan ? (
+          <div className="flex w-56 items-center gap-3">
+            <Slider
+              value={hint.plan.value}
+              onChange={hint.plan.onChange}
+              max={item.maxScore}
+              label={t.summary.plannedLabel(item.name)}
+            />
+            <span className="w-24 text-sm font-bold tabular-nums">
+              {t.summary.planned(formatNumber(hint.plan.value))}
+            </span>
+          </div>
+        ) : (
+          <NumberInput
+            aria-label={t.grades.itemScore(item.name)}
+            value={item.score}
+            onCommit={(v) => setScore(item.id, v)}
+            min={0}
+            max={item.maxScore}
+            suffix={t.grades.itemMax(formatNumber(item.maxScore))}
+            className="w-36"
+          />
+        )}
         <EditItemDialog item={item}>
           <button
             type="button"

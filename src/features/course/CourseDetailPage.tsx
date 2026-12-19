@@ -11,11 +11,15 @@ import { undoToast } from '@/components/ui/toastStore';
 import { t } from '@/copy/id';
 import { useCourseTree, useGradingSettings } from '@/db/hooks';
 import { deleteCourse, restore } from '@/db/repo';
-import { courseSummary, effectiveWeights } from '@/lib/grading';
+import { analyze, effectiveWeights, requiredScores, simulate, suggestTargets } from '@/lib/grading';
+import { formatNumber } from '@/lib/numbers';
+import { useUi } from '@/store/ui';
 import { tone, type ColorKey } from '@/lib/colors';
 import { CourseDialog } from '@/features/semesters/CourseDialog';
 import { ComponentAccordionItem } from './ComponentAccordion';
 import { ComponentDialog } from './ComponentDialog';
+import type { ItemHint } from './ItemRow';
+import { SummaryPanel } from './SummaryPanel';
 import { WeightBar } from './WeightBar';
 
 export function CourseDetailPage() {
@@ -23,17 +27,51 @@ export function CourseDetailPage() {
   const found = useCourseTree(courseId);
   const settings = useGradingSettings();
   const navigate = useNavigate();
+  const distribution = useUi((s) => s.distribution);
   const [collapsed, setCollapsed] = useState<string[]>([]);
+  const [simulating, setSimulating] = useState(false);
+  const [planned, setPlanned] = useState<Record<string, number>>({});
 
   const course = found?.course;
-  const summary = useMemo(
-    () => (course ? courseSummary(course, settings) : null),
+  const analysis = useMemo(() => (course ? analyze(course, settings) : null), [course, settings]);
+  const summary = analysis?.summary ?? null;
+  const weights = useMemo(() => (course ? effectiveWeights(course) : {}), [course]);
+  const suggestions = useMemo(
+    () => (course ? suggestTargets(course, settings) : null),
     [course, settings],
   );
-  const weights = useMemo(() => (course ? effectiveWeights(course) : {}), [course]);
+  const required = useMemo(
+    () => (course?.targetGrade ? requiredScores(course, course.targetGrade, settings) : null),
+    [course, settings],
+  );
+  const simulated = useMemo(
+    () => (course && simulating ? simulate(course, planned, settings) : null),
+    [course, simulating, planned, settings],
+  );
+  const hints = useMemo(() => {
+    const out: Record<string, ItemHint> = {};
+    for (const r of analysis?.remaining ?? []) {
+      const hint: ItemHint = {};
+      if (required?.status === 'secured') hint.pill = { text: t.summary.safe, safe: true };
+      const need = required?.perItem.find((p) => p.itemId === r.item.id);
+      if (need) {
+        const score = distribution === 'rata' ? need.evenRaw : need.targetRaw;
+        hint.pill = { text: t.summary.need(formatNumber(score)), safe: false };
+      }
+      if (simulating) {
+        hint.plan = {
+          // start the slider at the pace she is on, in the item's own scale, in steps of 0.5
+          value: planned[r.item.id] ?? Math.round((r.pace * r.item.maxScore) / 50) / 2,
+          onChange: (v) => setPlanned((p) => ({ ...p, [r.item.id]: v })),
+        };
+      }
+      out[r.item.id] = hint;
+    }
+    return out;
+  }, [analysis, required, distribution, simulating, planned]);
 
   if (found === undefined) return <BouncingCellLoader />;
-  if (found === null || !course || !summary) {
+  if (found === null || !course || !summary || !suggestions) {
     return (
       <EmptyState
         title={t.pages.course}
@@ -91,29 +129,48 @@ export function CourseDetailPage() {
         </div>
       </header>
 
-      <div className="grid gap-6">
-        <h2 className="font-heading text-2xl">{t.grades.heading}</h2>
-        <WeightBar course={course} summary={summary} />
-        <Accordion.Root
-          type="multiple"
-          value={ids.filter((id) => !collapsed.includes(id))}
-          onValueChange={(open) => setCollapsed(ids.filter((id) => !open.includes(id)))}
-          className="grid gap-4"
-        >
-          {course.components.map((c) => (
-            <ComponentAccordionItem
-              key={c.id}
-              component={c}
-              stat={summary.components.find((s) => s.componentId === c.id)!}
-              weights={weights}
-            />
-          ))}
-        </Accordion.Root>
-        <ComponentDialog courseId={course.id}>
-          <Button variant="secondary" className="justify-self-start">
-            {t.grades.addComponent}
-          </Button>
-        </ComponentDialog>
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <aside className="lg:col-start-2 lg:row-start-1 lg:sticky lg:top-6 lg:self-start">
+          <SummaryPanel
+            course={course}
+            summary={summary}
+            shown={simulated ?? summary}
+            suggestions={suggestions}
+            required={required}
+            simulating={simulating}
+            onToggleSimulation={() => {
+              setSimulating((on) => !on);
+              setPlanned({});
+            }}
+            onResetSimulation={() => setPlanned({})}
+          />
+        </aside>
+
+        <div className="grid gap-6 lg:col-start-1 lg:row-start-1">
+          <h2 className="font-heading text-2xl">{t.grades.heading}</h2>
+          <WeightBar course={course} summary={summary} />
+          <Accordion.Root
+            type="multiple"
+            value={ids.filter((id) => !collapsed.includes(id))}
+            onValueChange={(open) => setCollapsed(ids.filter((id) => !open.includes(id)))}
+            className="grid gap-4"
+          >
+            {course.components.map((c) => (
+              <ComponentAccordionItem
+                key={c.id}
+                component={c}
+                stat={summary.components.find((s) => s.componentId === c.id)!}
+                weights={weights}
+                hints={hints}
+              />
+            ))}
+          </Accordion.Root>
+          <ComponentDialog courseId={course.id}>
+            <Button variant="secondary" className="justify-self-start">
+              {t.grades.addComponent}
+            </Button>
+          </ComponentDialog>
+        </div>
       </div>
     </section>
   );

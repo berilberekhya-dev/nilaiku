@@ -45,3 +45,23 @@ export function outboxCount(page: Page): Promise<number> {
       }),
   );
 }
+
+/** Overwrites scores by item name, e.g. to turn the sample into the plan's TC2 numbers. */
+export async function setScores(page: Page, scores: Record<string, number>) {
+  await page.evaluate(async (entries) => {
+    const api = (window as unknown as Api).nilaiku;
+    const items = await api.db.items.toArray();
+    for (const [name, value] of Object.entries(entries)) {
+      await api.setScore(items.find((i) => i.name === name)!.id, value);
+    }
+  }, scores);
+}
+
+/** Opens the course page of the first course in the database. */
+export async function openFirstCourse(page: Page) {
+  const path = await page.evaluate(async () => {
+    const course = (await (window as unknown as Api).nilaiku.db.courses.toArray())[0]!;
+    return `/nilai/${course.semesterId}/${course.id}`;
+  });
+  await page.goto(path);
+}
