@@ -15,3 +15,8 @@ const nf = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
 
 /** 85.5 -> "85,5" */
 export const formatNumber = (n: number): string => nf.format(n);
+
+const gpa = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** IPS and IPK always show two decimals: 3,17. No value yet shows a dash. */
+export const formatGpa = (n: number | null): string => (n === null ? '–' : gpa.format(n));

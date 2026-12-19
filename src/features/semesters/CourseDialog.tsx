@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/Dialog';
 import { Field, inputClass } from '@/components/ui/Field';
 import { ColorPicker, EmojiPicker } from '@/components/ui/Pickers';
 import { t } from '@/copy/id';
+import { useSemesterTrees } from '@/db/hooks';
 import { createCourse, updateCourse } from '@/db/repo';
 import type { TemplateId } from '@/db/templates';
 import type { Course } from '@/db/types';
@@ -21,6 +22,7 @@ const schema = z.object({
   emoji: z.string(),
   color: z.enum(COLOR_KEYS),
   template: z.enum(['standar', 'tanpaPraktikum', 'kosong']),
+  retakeOf: z.string(),
 });
 type Values = z.infer<typeof schema>;
 
@@ -51,8 +53,10 @@ function CourseForm({
       emoji: course?.emoji ?? SCIENCE_EMOJIS[0],
       color: (course?.color as Values['color']) ?? 'mint',
       template: 'standar',
+      retakeOf: course?.isRetakeOf ?? '',
     },
   });
+  const semesters = useSemesterTrees();
 
   const emoji = useWatch({ control, name: 'emoji' });
   const color = useWatch({ control, name: 'color' });
@@ -66,7 +70,7 @@ function CourseForm({
       color: v.color,
     };
     if (course) {
-      await updateCourse(course.id, common);
+      await updateCourse(course.id, { ...common, isRetakeOf: v.retakeOf || undefined });
       onDone();
     } else {
       const created = await createCourse({ ...common, semesterId, template: v.template });
@@ -96,6 +100,22 @@ function CourseForm({
       </div>
       <EmojiPicker value={emoji} onChange={(e) => setValue('emoji', e)} />
       <ColorPicker value={color} onChange={(c) => setValue('color', c)} />
+      {course && (
+        <Field label={t.courses.retakeLabel} hint={t.courses.retakeHint}>
+          <select className={inputClass} {...register('retakeOf')}>
+            <option value="">{t.courses.notRetake}</option>
+            {(semesters ?? []).flatMap((s) =>
+              s.courses
+                .filter((c) => c.id !== course.id)
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {s.name} · {c.name}
+                  </option>
+                )),
+            )}
+          </select>
+        </Field>
+      )}
       {!course && (
         <fieldset className="grid gap-1.5">
           <legend className="font-heading text-sm font-medium">{t.courses.templateLabel}</legend>

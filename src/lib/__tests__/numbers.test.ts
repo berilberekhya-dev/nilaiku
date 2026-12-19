@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatNumber, parseDecimal } from '../numbers';
+import { formatGpa, formatNumber, parseDecimal } from '../numbers';
 
 describe('parseDecimal', () => {
   it.each([
@@ -34,5 +34,16 @@ describe('formatNumber', () => {
   it('drops useless decimals and keeps at most two', () => {
     expect(formatNumber(90)).toBe('90');
     expect(formatNumber(62.857142)).toBe('62,86');
+  });
+});
+
+describe('formatGpa', () => {
+  it('always shows two decimals with a comma', () => {
+    expect(formatGpa(3.16667)).toBe('3,17');
+    expect(formatGpa(4)).toBe('4,00');
+    expect(formatGpa(3.5)).toBe('3,50');
+  });
+  it('shows a dash when there is no IPS yet', () => {
+    expect(formatGpa(null)).toBe('–');
   });
 });

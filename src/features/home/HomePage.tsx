@@ -1,13 +1,26 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { Selly } from '@/components/mascot/Selly';
 import { buttonClass } from '@/components/ui/buttonClass';
 import { t } from '@/copy/id';
-import { useProfile } from '@/db/hooks';
+import { useGradingSettings, useProfile, useSemesterTrees } from '@/db/hooks';
+import { pickActiveSemester } from '@/lib/activeSemester';
 import { greeting } from '@/lib/dates';
+import { semesterStats } from '@/lib/stats';
+import { CourseStrip } from './CourseStrip';
+import { IpsHeroCard } from './IpsHeroCard';
 
 export function HomePage() {
   const profile = useProfile();
+  const semesters = useSemesterTrees();
+  const settings = useGradingSettings();
   const part = greeting(new Date());
+  const stats = useMemo(
+    () => (semesters ? semesterStats(semesters, settings) : null),
+    [semesters, settings],
+  );
+  const active = semesters ? pickActiveSemester(semesters) : null;
+
   return (
     <section className="grid gap-6">
       <div className="flex items-center gap-4">
@@ -19,6 +32,19 @@ export function HomePage() {
           <p className="mt-1 text-muted">{t.home.intro}</p>
         </div>
       </div>
+
+      {active && stats && (
+        <IpsHeroCard
+          semesterName={active.name}
+          ips={stats.perSemester[active.id]!}
+          ipk={stats.ipk}
+          history={(semesters ?? []).flatMap((s) => stats.perSemester[s.id]!.projected.value ?? [])}
+        />
+      )}
+      {active && active.courses.length > 0 && (
+        <CourseStrip courses={active.courses} settings={settings} />
+      )}
+
       <Link to="/nilai" className={buttonClass('primary', 'md', 'justify-self-start')}>
         {t.home.toGrades}
       </Link>

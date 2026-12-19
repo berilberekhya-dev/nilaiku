@@ -66,6 +66,7 @@ export const updateCourse = (
       | 'scale'
       | 'targetGrade'
       | 'finalLetterOverride'
+      | 'isRetakeOf'
       | 'status'
       | 'order'
     >
