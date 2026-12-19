@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { Dialog as Primitive } from 'radix-ui';
 import type { ReactNode } from 'react';
 import { t } from '@/copy/id';
+import { cx } from '@/lib/cx';
 
 export const Dialog = Primitive.Root;
 export const DialogTrigger = Primitive.Trigger;
@@ -12,17 +13,25 @@ export function DialogContent({
   title,
   description,
   children,
+  side = false,
 }: {
   title: string;
   description?: string;
   children: ReactNode;
+  /** A sheet that slides in from the right on a laptop (still a bottom sheet on a phone). */
+  side?: boolean;
 }) {
   return (
     <Primitive.Portal>
       <Primitive.Overlay className="fixed inset-0 z-40 bg-ink/50" />
       <Primitive.Content
         {...(description ? {} : { 'aria-describedby': undefined })}
-        className="sticker fixed inset-x-0 bottom-0 z-50 max-h-[90dvh] overflow-y-auto rounded-t-card bg-card p-6 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[min(32rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-card"
+        className={cx(
+          'sticker fixed inset-x-0 bottom-0 z-50 max-h-[90dvh] overflow-y-auto rounded-t-card bg-card p-6',
+          side
+            ? 'sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[min(30rem,100vw)] sm:rounded-l-card sm:rounded-tr-none'
+            : 'sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[min(32rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-card',
+        )}
       >
         <Primitive.Title className="pr-12 font-heading text-2xl">{title}</Primitive.Title>
         {description && (

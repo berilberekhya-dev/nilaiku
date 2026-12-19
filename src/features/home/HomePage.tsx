@@ -7,13 +7,19 @@ import { useGradingSettings, useProfile, useSemesterTrees } from '@/db/hooks';
 import { pickActiveSemester } from '@/lib/activeSemester';
 import { greeting } from '@/lib/dates';
 import { semesterStats } from '@/lib/stats';
+import { useCourseInfos, useTasks } from '@/features/tasks/useTasks';
 import { CourseStrip } from './CourseStrip';
 import { IpsHeroCard } from './IpsHeroCard';
+import { TodayTasks } from './TodayTasks';
+import { UpcomingList } from './UpcomingList';
+import { WeekCard } from './WeekCard';
 
 export function HomePage() {
   const profile = useProfile();
   const semesters = useSemesterTrees();
   const settings = useGradingSettings();
+  const tasks = useTasks() ?? [];
+  const courses = useCourseInfos() ?? {};
   const part = greeting(new Date());
   const stats = useMemo(
     () => (semesters ? semesterStats(semesters, settings) : null),
@@ -44,6 +50,12 @@ export function HomePage() {
       {active && active.courses.length > 0 && (
         <CourseStrip courses={active.courses} settings={settings} />
       )}
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <TodayTasks tasks={tasks} />
+        <UpcomingList tasks={tasks} courses={courses} />
+      </div>
+      <WeekCard tasks={tasks} />
 
       <Link to="/nilai" className={buttonClass('primary', 'md', 'justify-self-start')}>
         {t.home.toGrades}

@@ -91,6 +91,7 @@ function BottomTabs() {
         {tabs.slice(0, 2)}
         <button
           type="button"
+          onClick={() => useUi.getState().setQuickAddOpen(true)}
           aria-label={t.nav.add}
           className="-mt-8 grid size-14 shrink-0 place-items-center rounded-full border-2 border-line bg-grape text-ink shadow-[3px_3px_0_0_var(--color-line)] transition-transform active:translate-x-0.5 active:translate-y-0.5 active:shadow-none"
         >

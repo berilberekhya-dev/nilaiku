@@ -47,6 +47,5 @@ export const setScore = (id: ID, score: number | null) => patch('items', id, { s
 export async function deleteItem(id: ID): Promise<Deleted> {
   const item = await db.items.get(id);
   const refs: Deleted = item && item.deletedAt === null ? [{ table: 'items', id }] : [];
-  await softDelete(refs);
-  return refs;
+  return softDelete(refs);
 }

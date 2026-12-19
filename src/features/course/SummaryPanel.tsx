@@ -9,6 +9,7 @@ import { cx } from '@/lib/cx';
 import { formatNumber } from '@/lib/numbers';
 import { useUi } from '@/store/ui';
 import { FinalizeButton } from './FinalizeButton';
+import { LinkedTasks } from './LinkedTasks';
 import { GradeRing } from './GradeRing';
 import { StatChips } from './StatChips';
 import { SuggestionCard } from './SuggestionCard';
@@ -117,6 +118,7 @@ export function SummaryPanel({
       )}
 
       <SuggestionCard summary={summary} suggestions={suggestions} />
+      <LinkedTasks courseId={course.id} />
 
       <Card className="grid gap-3">
         {summary.status === 'running' && (

@@ -17,7 +17,7 @@ import { deleteSemester, restore, updateSemester } from '@/db/repo';
 import { getSampleSemesterId, removeSample } from '@/db/seed';
 import { ips } from '@/lib/grading';
 import { formatGpa } from '@/lib/numbers';
-import { CourseCard } from './CourseCard';
+import { CourseGrid } from './CourseGrid';
 import { CourseDialog } from './CourseDialog';
 import { GpaStat } from './GpaStat';
 import { IpsTable } from './IpsTable';
@@ -130,13 +130,7 @@ export function SemesterDetailPage() {
         <EmptyState title={t.courses.emptyTitle} body={t.courses.emptyBody} />
       ) : (
         <>
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {semester.courses.map((c) => (
-              <li key={c.id}>
-                <CourseCard course={c} settings={settings} />
-              </li>
-            ))}
-          </ul>
+          <CourseGrid courses={semester.courses} settings={settings} />
           <IpsTable semester={semester} gpa={gpa} settings={settings} />
         </>
       )}

@@ -81,8 +81,7 @@ export function deleteCourse(id: ID): Promise<Deleted> {
       ...(course && course.deletedAt === null ? [{ table: 'courses' as const, id }] : []),
       ...(await componentRefs([id])),
     ];
-    await softDelete(refs);
-    return refs;
+    return softDelete(refs);
   });
 }
 
@@ -109,6 +108,17 @@ export function undoScales(undo: ScaleUndo): Promise<void> {
     await save(
       'courses',
       rows.flatMap((c, i) => (c ? [{ ...c, scale: undo[i]!.scale }] : [])),
+    );
+  });
+}
+
+/** Numbers the courses 0, 1, 2... in the order given (drag to reorder). Only moved ones are queued. */
+export function reorderCourses(ids: ID[]): Promise<void> {
+  return db.transaction('rw', db.courses, db.outbox, async () => {
+    const rows = await db.courses.bulkGet(ids);
+    await save(
+      'courses',
+      rows.flatMap((c, order) => (c && c.order !== order ? [{ ...c, order }] : [])),
     );
   });
 }

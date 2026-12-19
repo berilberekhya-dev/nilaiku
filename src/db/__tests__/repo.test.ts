@@ -14,6 +14,7 @@ import {
   deleteItem,
   deleteSemester,
   getProfile,
+  reorderCourses,
   restore,
   saveProfile,
   setScore,
@@ -367,5 +368,26 @@ describe('applying a scale to a semester', () => {
 
     await undoScales(undo);
     expect((await db.courses.get(a.id))!.scale.bands[0]!.min).toBe(80);
+  });
+});
+
+describe('reorderCourses', () => {
+  it('numbers the courses in the given order and queues only the ones that moved', async () => {
+    const s = await createSemester({ name: 'S' });
+    const make = (name: string) =>
+      createCourse({
+        semesterId: s.id,
+        name,
+        sks: 2,
+        color: 'sky',
+        emoji: '🔬',
+        template: 'kosong',
+      });
+    const [a, b, c] = [await make('A'), await make('B'), await make('C')];
+    const before = await db.outbox.count();
+    await reorderCourses([b!.id, a!.id, c!.id]);
+    const order = async (id: string) => (await db.courses.get(id))!.order;
+    expect([await order(b!.id), await order(a!.id), await order(c!.id)]).toEqual([0, 1, 2]);
+    expect(await db.outbox.count()).toBe(before + 2); // C did not move
   });
 });

@@ -43,7 +43,6 @@ export function deleteSemester(id: ID): Promise<Deleted> {
       ...(semester && semester.deletedAt === null ? [{ table: 'semesters' as const, id }] : []),
       ...(await courseRefs([id])),
     ];
-    await softDelete(refs);
-    return refs;
+    return softDelete(refs);
   });
 }

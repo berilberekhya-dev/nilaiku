@@ -92,3 +92,34 @@ export async function openCourse(page: Page, name: string) {
   }, name);
   await page.goto(path);
 }
+
+/** Creates tasks straight in the database (title plus optional fields). */
+export async function addTasks(
+  page: Page,
+  tasks: { title: string; dueDate?: string; status?: 'todo' | 'doing' | 'done' }[],
+) {
+  await page.evaluate(async (list) => {
+    const api = (window as unknown as Api).nilaiku;
+    for (const t of list) await api.createTask(t);
+  }, tasks);
+}
+
+/** A task linked to the sample course's ungraded item with this name. */
+export async function addLinkedTask(page: Page, title: string, itemName: string) {
+  await page.evaluate(
+    async ({ title, itemName }) => {
+      const api = (window as unknown as Api).nilaiku;
+      const item = (await api.db.items.toArray()).find((i) => i.name === itemName)!;
+      const component = (await api.db.components.get(item.componentId))!;
+      await api.createTask({ title, courseId: component.courseId, itemId: item.id });
+    },
+    { title, itemName },
+  );
+}
+
+/** Today plus `days`, as yyyy-MM-dd in the browser's local time. */
+export const dayFromNow = (days: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toLocaleDateString('sv-SE');
+};

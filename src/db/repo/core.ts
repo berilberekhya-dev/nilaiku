@@ -4,7 +4,12 @@ import type { ID, SyncFields } from '../types';
 
 export type Row = { id: ID } & SyncFields;
 /** The rows one delete touched, so Undo can bring back exactly those. */
-export type Deleted = { table: TableName; id: ID }[];
+export type Deleted = {
+  table: TableName;
+  id: ID;
+  /** A task that lost its course or item link with this delete; Undo puts the link back. */
+  link?: { courseId?: ID; itemId?: ID };
+}[];
 
 export const newId = (): ID => crypto.randomUUID();
 export const nowIso = (): string => new Date().toISOString();
@@ -53,12 +58,53 @@ async function setDeletedAt(refs: Deleted, deletedAt: string | null): Promise<vo
   }
 }
 
-/** Soft delete: hide the rows and sync the change like any update. */
-export const softDelete = (refs: Deleted) => setDeletedAt(refs, nowIso());
+/** Tasks keep living when their course or item goes away, just without the link. */
+async function unlinkTasks(refs: Deleted): Promise<Deleted> {
+  const courses = new Set(refs.filter((r) => r.table === 'courses').map((r) => r.id));
+  const items = new Set(refs.filter((r) => r.table === 'items').map((r) => r.id));
+  if (courses.size === 0 && items.size === 0) return [];
+  const tasks = (await db.tasks.toArray()).filter(
+    (t) =>
+      isLive(t) && ((t.courseId && courses.has(t.courseId)) || (t.itemId && items.has(t.itemId))),
+  );
+  await save(
+    'tasks',
+    tasks.map((t) => ({
+      ...t,
+      courseId: t.courseId && courses.has(t.courseId) ? undefined : t.courseId,
+      itemId: t.itemId && items.has(t.itemId) ? undefined : t.itemId,
+    })),
+  );
+  return tasks.map((t) => ({
+    table: 'tasks' as const,
+    id: t.id,
+    link: { courseId: t.courseId, itemId: t.itemId },
+  }));
+}
+
+/**
+ * Soft delete: hide the rows and sync the change like any update. Returns everything Undo needs,
+ * including the task links that were cut.
+ */
+export async function softDelete(refs: Deleted): Promise<Deleted> {
+  await setDeletedAt(refs, nowIso());
+  return [...refs, ...(await unlinkTasks(refs))];
+}
 
 /** Undo a delete. */
 export const restore = (refs: Deleted) =>
-  db.transaction('rw', writeScope(), () => setDeletedAt(refs, null));
+  db.transaction('rw', writeScope(), async () => {
+    await setDeletedAt(
+      refs.filter((r) => !r.link),
+      null,
+    );
+    const links = refs.filter((r) => r.link);
+    const rows = await db.tasks.bulkGet(links.map((r) => r.id));
+    await save(
+      'tasks',
+      rows.flatMap((t, i) => (t ? [{ ...t, ...links[i]!.link }] : [])),
+    );
+  });
 
 // Cascades: only rows that are still live, so Undo never brings back something deleted earlier.
 

@@ -5,6 +5,7 @@ import { cx } from '@/lib/cx';
 export function Slider({
   value,
   onChange,
+  onCommit,
   max,
   step = 0.5,
   label,
@@ -12,6 +13,8 @@ export function Slider({
 }: {
   value: number;
   onChange: (v: number) => void;
+  /** Called once when the thumb is released (or a key press ends). */
+  onCommit?: (v: number) => void;
   max: number;
   step?: number;
   label: string;
@@ -21,6 +24,7 @@ export function Slider({
     <Primitive.Root
       value={[value]}
       onValueChange={([v]) => onChange(v!)}
+      onValueCommit={([v]) => onCommit?.(v!)}
       min={0}
       max={max}
       step={step}

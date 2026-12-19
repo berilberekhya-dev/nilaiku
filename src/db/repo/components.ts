@@ -44,7 +44,6 @@ export function deleteComponent(id: ID): Promise<Deleted> {
       ...(component && component.deletedAt === null ? [{ table: 'components' as const, id }] : []),
       ...(await itemRefs([id])),
     ];
-    await softDelete(refs);
-    return refs;
+    return softDelete(refs);
   });
 }

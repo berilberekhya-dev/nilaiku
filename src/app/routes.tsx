@@ -5,6 +5,7 @@ import { PrivacyPage } from '@/features/privacy/PrivacyPage';
 import { CourseDetailPage } from '@/features/course/CourseDetailPage';
 import { HomePage } from '@/features/home/HomePage';
 import { OnboardingPage } from '@/features/onboarding/OnboardingPage';
+import { TasksPage } from '@/features/tasks/TasksPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { SemesterDetailPage } from '@/features/semesters/SemesterDetailPage';
 import { SemesterListPage } from '@/features/semesters/SemesterListPage';
@@ -32,7 +33,7 @@ export const routes: RouteObject[] = [
               { path: 'nilai', element: <SemesterListPage /> },
               { path: 'nilai/:semesterId', element: <SemesterDetailPage /> },
               { path: 'nilai/:semesterId/:courseId', element: <CourseDetailPage /> },
-              { path: 'tugas', element: <Stub title={t.pages.tasks} /> },
+              { path: 'tugas', element: <TasksPage /> },
               { path: 'santai', element: <Stub title={t.pages.play} /> },
               { path: 'pengaturan', element: <SettingsPage /> },
               { path: 'privasi', element: <PrivacyPage /> },
