@@ -1,6 +1,7 @@
 import { BouncingCellLoader } from '@/components/decor/BouncingCellLoader';
 import { t } from '@/copy/id';
 import { useProfile } from '@/db/hooks';
+import { AccountSettings } from './AccountSettings';
 import { DefaultScaleSettings } from './DefaultScaleSettings';
 import { ProfileSettings } from './ProfileSettings';
 import { SuggestionSettings } from './SuggestionSettings';
@@ -12,6 +13,7 @@ export function SettingsPage() {
   return (
     <div className="grid gap-6">
       <h1 className="font-heading text-3xl">{t.pages.settings}</h1>
+      <AccountSettings />
       <ProfileSettings profile={profile} />
       <DefaultScaleSettings profile={profile} />
       <SuggestionSettings profile={profile} />

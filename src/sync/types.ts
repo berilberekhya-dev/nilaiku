@@ -21,14 +21,16 @@ export interface SyncClient {
   };
 }
 
+export interface RealtimeChannel {
+  on(
+    type: 'postgres_changes',
+    filter: { event: '*'; schema: 'public'; table: string; filter: string },
+    callback: () => void,
+  ): RealtimeChannel;
+  subscribe(): unknown;
+}
+
 export interface RealtimeClient {
-  channel(name: string): {
-    on(
-      type: 'postgres_changes',
-      filter: { event: '*'; schema: 'public'; table: string; filter: string },
-      callback: () => void,
-    ): unknown;
-    subscribe(): unknown;
-  };
+  channel(name: string): RealtimeChannel;
   removeChannel(channel: unknown): unknown;
 }

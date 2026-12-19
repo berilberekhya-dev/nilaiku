@@ -1,0 +1,185 @@
+import { expect, test, type Page, type Route } from '@playwright/test';
+
+// Runs against a second copy of the app that has Supabase settings, with every Supabase request
+// answered here. It checks the screens and what the app sends; the real database is checked
+// by the security tests and by a live run with a real project.
+
+const API = 'http://localhost:54321';
+const USER = { id: '44444444-4444-4444-8444-444444444444', email: 'tes@example.com' };
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': '*',
+  'access-control-allow-methods': '*',
+};
+
+interface Backend {
+  failWrites: boolean;
+  posts: { table: string; rows: Record<string, unknown>[] }[];
+  otps: string[];
+  rpcs: string[];
+}
+
+async function mockBackend(page: Page): Promise<Backend> {
+  const backend: Backend = { failWrites: false, posts: [], otps: [], rpcs: [] };
+  const json = (route: Route, status: number, body: unknown) =>
+    route.fulfill({
+      status,
+      headers: { ...CORS, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  await page.route(`${API}/**`, async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+    if (pathname === '/auth/v1/otp') {
+      backend.otps.push(req.postDataJSON().email);
+      return json(route, 200, {});
+    }
+    if (pathname === '/auth/v1/logout') return route.fulfill({ status: 204, headers: CORS });
+    if (pathname === '/rest/v1/rpc/delete_my_account') {
+      backend.rpcs.push('delete_my_account');
+      return route.fulfill({ status: 204, headers: CORS });
+    }
+    if (pathname.startsWith('/rest/v1/')) {
+      const table = pathname.split('/').pop()!;
+      if (req.method() === 'GET') return json(route, 200, []);
+      if (backend.failWrites) return json(route, 500, { message: 'boom' });
+      backend.posts.push({ table, rows: req.postDataJSON() });
+      return json(route, 201, []);
+    }
+    return json(route, 404, {});
+  });
+  return backend;
+}
+
+/** Makes the app believe this account is signed in (supabase-js reads its session from storage). */
+function signIn(page: Page) {
+  const session = {
+    access_token: 'a.b.c',
+    refresh_token: 'refresh',
+    token_type: 'bearer',
+    expires_in: 86400,
+    expires_at: Math.floor(Date.now() / 1000) + 86400,
+    user: {
+      ...USER,
+      aud: 'authenticated',
+      app_metadata: {},
+      user_metadata: {},
+      created_at: '2026-01-01T00:00:00Z',
+    },
+  };
+  return page.addInitScript(
+    (s) => localStorage.setItem('sb-localhost-auth-token', JSON.stringify(s)),
+    session,
+  );
+}
+
+/** The header chip exists twice (phone header and desktop bar); this finds the one on screen. */
+const chip = (page: Page, text: string) => page.locator(`text=${text} >> visible=true`);
+
+async function finishOnboarding(page: Page) {
+  await page.getByLabel('Namamu').fill('Tes');
+  await page.getByRole('button', { name: 'Lanjut' }).click();
+  await page.getByRole('button', { name: 'Lewati' }).click();
+  await page.getByRole('button', { name: 'Mulai kosong' }).click();
+  await page.getByRole('button', { name: 'Ke Beranda' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Selamat');
+}
+
+test('a new visitor meets the sign-in page first and can still try the app as a guest', async ({
+  page,
+}) => {
+  await mockBackend(page);
+  await page.goto('/');
+  await expect(page).toHaveURL((u) => u.pathname === '/masuk');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nilaiku');
+  await page.getByRole('button', { name: 'Coba dulu tanpa akun' }).click();
+  await expect(page).toHaveURL((u) => u.pathname === '/mulai');
+});
+
+test('the magic link: checks the address, sends it, and says to look in the email', async ({
+  page,
+}) => {
+  const backend = await mockBackend(page);
+  await page.goto('/masuk');
+  await page.getByLabel('Email').fill('bukan-email');
+  await page.getByRole('button', { name: 'Masuk dengan email' }).click();
+  await expect(page.getByText('Isi alamat email yang benar ya')).toBeVisible();
+  await page.getByLabel('Email').fill('geva@example.com');
+  await page.getByRole('button', { name: 'Masuk dengan email' }).click();
+  await expect(page.getByRole('heading', { name: 'Cek emailmu!' })).toBeVisible();
+  await expect(page.getByText('geva@example.com')).toBeVisible();
+  expect(backend.otps).toEqual(['geva@example.com']);
+});
+
+test('signed in: the chip says synced, and sign-out warns about changes that are still waiting', async ({
+  page,
+}) => {
+  const backend = await mockBackend(page);
+  await signIn(page);
+  await page.goto('/');
+  await expect(page).toHaveURL((u) => u.pathname === '/mulai'); // a new account still has to onboard
+  await finishOnboarding(page);
+  await expect(chip(page, 'Tersinkron ✓')).toBeVisible();
+  expect(backend.posts.some((p) => p.table === 'profiles' && p.rows[0]!.user_id === USER.id)).toBe(
+    true,
+  );
+
+  // the connection to the server fails: the change stays on the device and says so
+  backend.failWrites = true;
+  await page.evaluate(() =>
+    (
+      window as unknown as {
+        nilaiku: { createSemester: (i: { name: string }) => Promise<unknown> };
+      }
+    ).nilaiku.createSemester({ name: 'Belum terkirim' }),
+  );
+  await expect(chip(page, 'Gagal sinkron, coba lagi')).toBeVisible({ timeout: 10_000 });
+
+  await page.getByRole('link', { name: 'Pengaturan' }).click();
+  await expect(page.getByText('Masuk sebagai tes@example.com')).toBeVisible();
+  await page.getByRole('button', { name: 'Keluar', exact: true }).click();
+  await expect(page.getByText(/Masih ada \d+ perubahan yang belum tersinkron/)).toBeVisible();
+  await page.getByRole('button', { name: 'Keluar saja' }).click();
+  await expect(page).toHaveURL((u) => u.pathname === '/masuk');
+});
+
+test('guest data is offered to the new account, and goes up under the account id', async ({
+  page,
+}) => {
+  const backend = await mockBackend(page);
+  await page.goto('/masuk');
+  await page.getByRole('button', { name: 'Coba dulu tanpa akun' }).click();
+  await page.getByLabel('Namamu').fill('Tamu');
+  await page.getByRole('button', { name: 'Lanjut' }).click();
+  await page.getByRole('button', { name: 'Lewati' }).click();
+  await page.getByRole('button', { name: 'Pakai contoh' }).click();
+  await page.getByRole('button', { name: 'Ke Beranda' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Tamu');
+
+  await signIn(page); // from now on the app finds a session, as after clicking the email link
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Simpan data contoh ke akunmu?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Simpan ke akun' }).click();
+  await expect(chip(page, 'Tersinkron ✓')).toBeVisible();
+  const semesters = backend.posts.filter((p) => p.table === 'semesters').flatMap((p) => p.rows);
+  expect(semesters.map((r) => r.name)).toContain('Contoh: Semester 1');
+  expect(semesters.every((r) => r.user_id === USER.id)).toBe(true);
+});
+
+test('deleting the account needs the word HAPUS and ends back at the sign-in page', async ({
+  page,
+}) => {
+  const backend = await mockBackend(page);
+  await signIn(page);
+  await page.goto('/');
+  await finishOnboarding(page);
+  await page.getByRole('link', { name: 'Pengaturan' }).click();
+  await page.getByRole('button', { name: 'Hapus akun' }).click();
+  const confirm = page.getByRole('button', { name: 'Hapus akun' }).last();
+  await expect(confirm).toBeDisabled();
+  await page.getByLabel('Ketik HAPUS untuk melanjutkan').fill('HAPUS');
+  await confirm.click();
+  await expect(page).toHaveURL((u) => u.pathname === '/masuk');
+  expect(backend.rpcs).toEqual(['delete_my_account']);
+});

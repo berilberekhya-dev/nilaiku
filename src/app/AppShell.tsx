@@ -1,6 +1,7 @@
 import { PanelLeftClose, PanelLeftOpen, Plus, Settings } from 'lucide-react';
 import { Link, NavLink, Outlet } from 'react-router';
 import { BackgroundBlobs } from '@/components/decor/BackgroundBlobs';
+import { SyncChip } from '@/components/decor/SyncChip';
 import { t } from '@/copy/id';
 import { tone } from '@/lib/colors';
 import { useUi } from '@/store/ui';
@@ -108,8 +109,12 @@ export function AppShell() {
       <div className="relative z-10 flex min-h-dvh">
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex items-center justify-between px-4 pt-4 md:hidden">
+          <div className="hidden justify-end px-8 pt-6 md:flex">
+            <SyncChip />
+          </div>
+          <header className="flex items-center justify-between gap-2 px-4 pt-4 md:hidden">
             <Brand />
+            <SyncChip />
             <Link
               to="/pengaturan"
               aria-label={t.nav.settings}

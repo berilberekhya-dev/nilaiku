@@ -84,6 +84,14 @@ describe('push', () => {
     expect(await db.outbox.count()).toBe(queued);
   });
 
+  it('never sends rows that belong to someone else, such as guest rows, and drops their queue entries', async () => {
+    await seedLocal(); // written as the guest
+    const sent = await push(server.client(), 'account-1');
+    expect(sent).toBeGreaterThan(0);
+    expect(server.upserts).toEqual([]);
+    expect(await db.outbox.count()).toBe(0);
+  });
+
   it('does nothing without queued changes', async () => {
     expect(await push(server.client())).toBe(0);
     expect(server.upserts).toEqual([]);

@@ -332,4 +332,77 @@ export const t = {
     strip: 'Mata kuliah semester ini',
     securedBar: 'Poin aman',
   },
+  auth: {
+    tagline: 'Pantau nilaimu, kejar targetmu.',
+    emailLabel: 'Email',
+    emailPlaceholder: 'kamu@email.com',
+    signInEmail: 'Masuk dengan email',
+    sending: 'Mengirim...',
+    guest: 'Coba dulu tanpa akun',
+    notConfigured:
+      'Akun belum disiapkan di aplikasi ini, jadi datamu tersimpan di perangkat ini saja.',
+    sentTitle: 'Cek emailmu!',
+    sentBody: (email: string) =>
+      `Kami kirim tautan masuk ke ${email}. Buka tautannya di perangkat ini, ya.`,
+    otherEmail: 'Pakai email lain',
+    sendFailed: 'Tautannya belum terkirim. Cek emailnya, lalu coba lagi ya.',
+    invalidEmail: 'Isi alamat email yang benar ya',
+    upgradeTitle: 'Simpan data contoh ke akunmu?',
+    upgradeBody:
+      'Data yang kamu isi sebelum masuk bisa disimpan ke akunmu, supaya muncul juga di HP dan laptop.',
+    upgradeYes: 'Simpan ke akun',
+    upgradeNo: 'Tidak usah',
+  },
+  sync: {
+    synced: 'Tersinkron ✓',
+    syncing: 'Menyinkronkan...',
+    offline: 'Offline, disimpan di perangkat',
+    error: 'Gagal sinkron, coba lagi',
+    retry: 'Coba lagi',
+  },
+  account: {
+    heading: 'Akun',
+    guestNote: 'Kamu belum masuk. Datamu tersimpan di perangkat ini saja.',
+    signInToSync: 'Masuk untuk menyinkronkan',
+    signedInAs: (email: string) => `Masuk sebagai ${email}`,
+    lastSync: (time: string) => `Terakhir sinkron: ${time}`,
+    neverSynced: 'Belum pernah sinkron',
+    syncNow: 'Sinkronkan sekarang',
+    signOut: 'Keluar',
+    signOutTitle: 'Keluar dari akun?',
+    signOutBody:
+      'Data di perangkat ini dihapus. Data di akunmu tetap aman dan muncul lagi saat kamu masuk.',
+    pendingWarning: (n: number) =>
+      `Masih ada ${n} perubahan yang belum tersinkron. Kalau keluar sekarang, perubahan itu hilang dari perangkat ini.`,
+    syncFirst: 'Sinkronkan dulu',
+    signOutAnyway: 'Keluar saja',
+    stillPending: 'Belum semua tersinkron. Cek koneksimu, lalu coba lagi.',
+    deleteAccount: 'Hapus akun',
+    deleteTitle: 'Hapus akunmu?',
+    deleteBody:
+      'Semua datamu di server dihapus selamanya, termasuk semester, nilai, dan tugas. Ini tidak bisa diurungkan.',
+    deleteConfirm: 'Ketik HAPUS untuk melanjutkan',
+    deleteWord: 'HAPUS',
+    deleteFailed: 'Akunnya belum terhapus. Coba lagi ya.',
+  },
+  privacy: {
+    title: 'Privasi',
+    stored: {
+      heading: 'Apa yang disimpan',
+      body: 'Email untuk masuk, nama panggilan, kampus, semester, mata kuliah, nilai, dan tugas yang kamu isi. Tidak ada yang lain.',
+    },
+    visible: {
+      heading: 'Siapa yang bisa melihat',
+      body: 'Hanya kamu. Setiap data terkunci ke akunmu di database, jadi pengguna lain tidak bisa membukanya.',
+    },
+    device: {
+      heading: 'Di perangkatmu',
+      body: 'Salinan data disimpan di perangkat supaya aplikasi cepat dan tetap jalan tanpa internet. Saat keluar dari akun, salinan itu dihapus.',
+    },
+    remove: {
+      heading: 'Menghapus akun',
+      body: 'Buka Pengaturan, bagian Akun, lalu Hapus akun. Semua datamu di server ikut terhapus.',
+      link: 'Ke Pengaturan',
+    },
+  },
 } as const;

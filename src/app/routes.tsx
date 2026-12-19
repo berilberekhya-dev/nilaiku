@@ -1,5 +1,7 @@
 import type { RouteObject } from 'react-router';
 import { t } from '@/copy/id';
+import { SignInPage } from '@/features/auth/SignInPage';
+import { PrivacyPage } from '@/features/privacy/PrivacyPage';
 import { CourseDetailPage } from '@/features/course/CourseDetailPage';
 import { HomePage } from '@/features/home/HomePage';
 import { OnboardingPage } from '@/features/onboarding/OnboardingPage';
@@ -18,7 +20,7 @@ export const routes: RouteObject[] = [
   {
     element: <Root />,
     children: [
-      { path: '/masuk', element: <Stub title={t.pages.signIn} /> },
+      { path: '/masuk', element: <SignInPage /> },
       { path: '/mulai', element: <OnboardingPage /> },
       {
         element: <RequireOnboarded />,
@@ -33,7 +35,7 @@ export const routes: RouteObject[] = [
               { path: 'tugas', element: <Stub title={t.pages.tasks} /> },
               { path: 'santai', element: <Stub title={t.pages.play} /> },
               { path: 'pengaturan', element: <SettingsPage /> },
-              { path: 'privasi', element: <Stub title={t.pages.privacy} /> },
+              { path: 'privasi', element: <PrivacyPage /> },
               { path: '*', element: <NotFoundPage /> },
             ],
           },

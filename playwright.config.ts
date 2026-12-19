@@ -1,6 +1,8 @@
 import { defineConfig } from '@playwright/test';
 
 const PORT = 5173;
+const AUTH_PORT = 5174;
+const FAKE_SUPABASE = 'http://localhost:54321'; // never reached: auth.spec answers every request itself
 
 export default defineConfig({
   testDir: 'e2e',
@@ -14,13 +16,30 @@ export default defineConfig({
   projects: [
     {
       name: 'mobile',
+      testIgnore: /auth\.spec/,
       use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
     },
-    { name: 'desktop', use: { viewport: { width: 1280, height: 800 } } },
+    { name: 'desktop', testIgnore: /auth\.spec/, use: { viewport: { width: 1280, height: 800 } } },
+    {
+      // the same app, started with Supabase settings so the sign-in and sync screens are on
+      name: 'auth',
+      testMatch: /auth\.spec/,
+      use: { baseURL: `http://localhost:${AUTH_PORT}`, viewport: { width: 1280, height: 800 } },
+    },
   ],
-  webServer: {
-    command: `npm run dev -- --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: true,
-  },
+  webServer: [
+    {
+      // guest-only app: blank Supabase settings, whatever .env.local says
+      command: `npm run dev -- --port ${PORT} --strictPort --bypass-lock`,
+      url: `http://localhost:${PORT}`,
+      reuseExistingServer: true,
+      env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' },
+    },
+    {
+      command: `npm run dev -- --port ${AUTH_PORT} --strictPort --bypass-lock`,
+      url: `http://localhost:${AUTH_PORT}`,
+      reuseExistingServer: true,
+      env: { VITE_SUPABASE_URL: FAKE_SUPABASE, VITE_SUPABASE_ANON_KEY: 'test-anon-key' },
+    },
+  ],
 });

@@ -13,7 +13,14 @@ npm run lint
 npm run build
 ```
 
-Copy `.env.example` to `.env.local` and fill in the Supabase URL and anon key (needed from the sync milestone on). Never commit `.env.local` or a service-role key.
+Without Supabase settings the app runs as a local-only guest app. To turn on accounts and sync:
+
+1. Create a free project at supabase.com.
+2. In the dashboard open SQL Editor, paste `supabase/migrations/0001_init.sql` and run it, then do the same with `0002_delete_account.sql`.
+3. Authentication, URL Configuration: add `http://localhost:5173` (and later the deployed address) as a redirect URL.
+4. Copy `.env.example` to `.env.local` and fill in the Project URL and the anon public key (Project Settings, API). Never commit `.env.local`, and never put the service-role key or the database password anywhere in this project.
+
+The database rules are tested with `npm test` (`supabase/tests/rls.test.ts` runs the real SQL in an in-process Postgres). `supabase/tests/rls.test.sql` is the same check for `npx supabase test db`, which needs Docker.
 
 ## Where things live
 
