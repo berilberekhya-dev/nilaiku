@@ -5,7 +5,7 @@ export default mergeConfig(
   viteConfig,
   defineConfig({
     test: {
-      include: ['src/**/*.test.{ts,tsx}'],
+      include: ['src/**/*.test.{ts,tsx}', 'supabase/tests/**/*.test.ts'],
       environment: 'node',
       setupFiles: ['fake-indexeddb/auto'],
       coverage: {

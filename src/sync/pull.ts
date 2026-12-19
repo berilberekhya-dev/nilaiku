@@ -1,0 +1,60 @@
+import { db, type TableName } from '@/db/db';
+import { fromRow, TABLES } from './mapping';
+import type { SyncClient } from './types';
+
+const EPOCH = '1970-01-01T00:00:00.000Z';
+
+/** Writes pulled rows into Dexie, except rows with a change still waiting to be uploaded. */
+async function store(table: TableName, rows: { id: string; updatedAt: string }[]): Promise<number> {
+  const pending = new Set(
+    (await db.outbox.where('table').equals(table).toArray()).map((e) => e.rowId),
+  );
+  const existing = await db.table(table).bulkGet(rows.map((r) => r.id));
+  // An equal updatedAt is the very same version, so there is nothing to write.
+  const fresh = rows.filter((r, i) => !pending.has(r.id) && existing[i]?.updatedAt !== r.updatedAt);
+  await db.table(table).bulkPut(fresh);
+  return fresh.length;
+}
+
+/**
+ * Fetches rows changed on the server since the last pull and stores them locally. A row without
+ * a pending local edit is simply replaced by the server's copy; one with a pending edit keeps
+ * the local version, which wins when it is uploaded (last write wins).
+ * The cursor is the server's own updated_at, read with >= so rows sharing a timestamp are not
+ * missed; a page full of one timestamp is retried bigger. Returns how many rows were written.
+ */
+export async function pull(client: SyncClient, { pageSize = 1000 } = {}): Promise<number> {
+  let written = 0;
+  for (const table of TABLES) {
+    const key = `lastPulledAt:${table}`;
+    let size = pageSize;
+    for (;;) {
+      const since = ((await db.meta.get(key))?.value as string | undefined) ?? EPOCH;
+      const { data, error } = await client
+        .from(table)
+        .select('*')
+        .gte('updated_at', since)
+        .order('updated_at', { ascending: true })
+        .limit(size);
+      if (error) throw new Error(error.message);
+      if (!data || data.length === 0) break;
+
+      const requested = size;
+      const first = data[0]!.updated_at;
+      const last = data[data.length - 1]!.updated_at as string;
+      if (data.length === requested && first === last) {
+        size *= 2; // one timestamp fills the whole page: ask for more
+        continue;
+      }
+      size = pageSize;
+
+      written += await store(
+        table,
+        data.map((r) => fromRow(table, r)),
+      );
+      await db.meta.put({ key, value: last });
+      if (data.length < requested) break;
+    }
+  }
+  return written;
+}
