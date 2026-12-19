@@ -1,7 +1,11 @@
 import { PanelLeftClose, PanelLeftOpen, Plus, Settings } from 'lucide-react';
-import { Link, NavLink, Outlet } from 'react-router';
+import { Suspense } from 'react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { BackgroundBlobs } from '@/components/decor/BackgroundBlobs';
+import { BouncingCellLoader } from '@/components/decor/BouncingCellLoader';
+import { EncouragementButton } from '@/components/decor/EncouragementButton';
 import { SyncChip } from '@/components/decor/SyncChip';
+import { SquishySelly } from '@/components/mascot/SquishySelly';
 import { t } from '@/copy/id';
 import { tone } from '@/lib/colors';
 import { useUi } from '@/store/ui';
@@ -9,13 +13,12 @@ import { NAV } from './nav';
 
 function Brand({ showName = true }: { showName?: boolean }) {
   return (
-    <Link
-      to="/"
-      className="flex items-center gap-2 rounded-full font-heading text-2xl font-semibold"
-    >
-      <img src="/favicon.svg" alt="" className="size-9 shrink-0" />
-      <span className={showName ? '' : 'sr-only'}>{t.app.name}</span>
-    </Link>
+    <div className="flex items-center gap-2">
+      <SquishySelly size={40} />
+      <Link to="/" className="rounded-full font-heading text-2xl font-semibold">
+        <span className={showName ? '' : 'sr-only'}>{t.app.name}</span>
+      </Link>
+    </div>
   );
 }
 
@@ -104,18 +107,21 @@ function BottomTabs() {
 }
 
 export function AppShell() {
+  const { pathname } = useLocation();
   return (
     <div className="relative min-h-dvh">
       <BackgroundBlobs />
       <div className="relative z-10 flex min-h-dvh">
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className="hidden justify-end px-8 pt-6 md:flex">
+          <div className="hidden items-center justify-end gap-3 px-8 pt-6 md:flex">
             <SyncChip />
+            <EncouragementButton />
           </div>
           <header className="flex items-center justify-between gap-2 px-4 pt-4 md:hidden">
             <Brand />
             <SyncChip />
+            <EncouragementButton />
             <Link
               to="/pengaturan"
               aria-label={t.nav.settings}
@@ -125,7 +131,11 @@ export function AppShell() {
             </Link>
           </header>
           <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-28 pt-6 md:px-8 md:pb-10 md:pt-10">
-            <Outlet />
+            <div key={pathname} className="page-in">
+              <Suspense fallback={<BouncingCellLoader />}>
+                <Outlet />
+              </Suspense>
+            </div>
           </main>
         </div>
       </div>

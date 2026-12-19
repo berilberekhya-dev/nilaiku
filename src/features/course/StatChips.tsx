@@ -1,6 +1,6 @@
+import { CountUp } from '@/components/motion/CountUp';
 import { t } from '@/copy/id';
 import type { CourseSummary } from '@/lib/grading';
-import { formatNumber } from '@/lib/numbers';
 
 export function StatChips({ summary }: { summary: CourseSummary }) {
   const chips: [string, number | null][] = [
@@ -19,7 +19,7 @@ export function StatChips({ summary }: { summary: CourseSummary }) {
         >
           <p className="text-xs text-muted">{label}</p>
           <p className="font-heading text-xl tabular-nums">
-            {value === null ? t.summary.none : formatNumber(value)}
+            {value === null ? t.summary.none : <CountUp value={value} />}
           </p>
         </div>
       ))}

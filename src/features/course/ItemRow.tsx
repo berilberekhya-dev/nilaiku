@@ -1,9 +1,12 @@
 import { Pencil } from 'lucide-react';
+import { useNavigate } from 'react-router';
 import { NumberInput } from '@/components/ui/NumberInput';
 import { Slider } from '@/components/ui/Slider';
 import { t } from '@/copy/id';
 import { setScore, updateItem } from '@/db/repo';
-import type { Component, Item } from '@/db/types';
+import { offerBreak } from '@/features/play/offer';
+import type { Component, GradeScale, Item } from '@/db/types';
+import { isLowScore } from '@/lib/playful';
 import { cx } from '@/lib/cx';
 import { formatDay } from '@/lib/dates';
 import { formatNumber } from '@/lib/numbers';
@@ -20,13 +23,16 @@ export function ItemRow({
   component,
   weight,
   hint,
+  scale,
 }: {
   item: Item;
   component: Component;
   /** Effective weight, percent of the whole course. */
   weight: number;
   hint?: ItemHint;
+  scale: GradeScale;
 }) {
+  const navigate = useNavigate();
   const graded = item.score !== null;
   return (
     <li className="grid gap-2 rounded-2xl border-2 border-line/25 p-3 sm:grid-cols-[1fr_auto] sm:items-center">
@@ -85,7 +91,11 @@ export function ItemRow({
           <NumberInput
             aria-label={t.grades.itemScore(item.name)}
             value={item.score}
-            onCommit={(v) => setScore(item.id, v)}
+            onCommit={(v) => {
+              void setScore(item.id, v);
+              // a low score gets a hug and a gentle offer, never a push
+              if (v !== null && isLowScore((100 * v) / item.maxScore, scale)) offerBreak(navigate);
+            }}
             min={0}
             max={item.maxScore}
             suffix={t.grades.itemMax(formatNumber(item.maxScore))}

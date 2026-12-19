@@ -1,5 +1,6 @@
 import type { ColorKey } from './colors';
 import { prefersReducedMotion } from './motion';
+import { sound } from './sound';
 
 export interface Seen {
   has(key: string): boolean;
@@ -39,7 +40,8 @@ const stored: Seen = {
 export const celebrate = (key: string, color: ColorKey) =>
   createCelebrator(
     stored,
-    (c) =>
+    (c) => {
+      sound.play('chime');
       void import('canvas-confetti').then((m) =>
         m.default({
           particleCount: 90,
@@ -48,6 +50,7 @@ export const celebrate = (key: string, color: ColorKey) =>
           colors: [HEX[c], HEX.sunshine, HEX.bubblegum],
           disableForReducedMotion: true,
         }),
-      ),
+      );
+    },
     () => prefersReducedMotion(),
   )(key, color);

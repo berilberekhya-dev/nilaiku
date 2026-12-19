@@ -2,6 +2,7 @@ import { Plus } from 'lucide-react';
 import { lazy, Suspense, useMemo } from 'react';
 import { BouncingCellLoader } from '@/components/decor/BouncingCellLoader';
 import { EmptyState } from '@/components/decor/EmptyState';
+import { TiltCard } from '@/components/motion/TiltCard';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { t } from '@/copy/id';
@@ -42,7 +43,9 @@ export function SemesterListPage() {
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {semesters.map((s) => (
               <li key={s.id}>
-                <SemesterCard semester={s} gpa={stats.perSemester[s.id]!} settings={settings} />
+                <TiltCard>
+                  <SemesterCard semester={s} gpa={stats.perSemester[s.id]!} settings={settings} />
+                </TiltCard>
               </li>
             ))}
             <li>

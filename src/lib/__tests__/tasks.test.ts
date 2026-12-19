@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '@/db/types';
-import { filterTasks, isOverdue, streakDays, taskProgress, weeklyCompletion } from '../tasks';
+import {
+  doneThisWeek,
+  filterTasks,
+  isOverdue,
+  streakDays,
+  taskProgress,
+  weeklyCompletion,
+} from '../tasks';
 
 const today = new Date(2026, 11, 19); // Saturday
 
@@ -117,5 +124,19 @@ describe('weeklyCompletion', () => {
   });
   it('is 0 of 0 on an empty week', () => {
     expect(weeklyCompletion([], today)).toEqual({ done: 0, total: 0 });
+  });
+});
+
+describe('doneThisWeek', () => {
+  it('counts tasks finished from Monday to Sunday of this week, whatever their deadline', () => {
+    const finished = (day: string) => task({ status: 'done', completedAt: `${day}T10:00:00.000Z` });
+    const list = [
+      finished('2026-12-14'), // Monday
+      finished('2026-12-20'), // Sunday
+      finished('2026-12-13'), // last week
+      finished('2026-12-21'), // next week
+      task({ dueDate: '2026-12-18' }), // not done
+    ];
+    expect(doneThisWeek(list, today)).toBe(2);
   });
 });

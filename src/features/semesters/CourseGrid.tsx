@@ -17,6 +17,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical } from 'lucide-react';
+import { TiltCard } from '@/components/motion/TiltCard';
 import { t } from '@/copy/id';
 import { reorderCourses } from '@/db/repo';
 import type { CourseTree, GradingSettings } from '@/lib/grading';
@@ -32,7 +33,9 @@ function SortableCourse({ course, settings }: { course: CourseTree; settings: Gr
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={`relative ${isDragging ? 'z-10 opacity-60' : ''}`}
     >
-      <CourseCard course={course} settings={settings} />
+      <TiltCard>
+        <CourseCard course={course} settings={settings} />
+      </TiltCard>
       <button
         type="button"
         aria-label={t.courses.drag(course.name)}

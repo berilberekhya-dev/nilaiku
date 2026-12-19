@@ -3,13 +3,14 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { BackgroundBlobs } from '@/components/decor/BackgroundBlobs';
 import { BouncingCellLoader } from '@/components/decor/BouncingCellLoader';
-import { Selly } from '@/components/mascot/Selly';
+import { LiveSelly } from '@/components/mascot/LiveSelly';
 import { Button } from '@/components/ui/Button';
 import { Field, inputClass } from '@/components/ui/Field';
 import { t } from '@/copy/id';
 import { useProfile } from '@/db/hooks';
 import { completeOnboarding } from '@/db/repo';
 import { loadSample } from '@/db/seed';
+import { celebrate } from '@/lib/celebrate';
 
 const STEPS = 4;
 
@@ -29,7 +30,7 @@ function Step({
   return (
     <form onSubmit={submit} className="grid gap-5">
       <div className="flex items-center gap-4">
-        <Selly size={88} className="shrink-0" />
+        <LiveSelly size={88} className="shrink-0" />
         <h1 className="font-heading text-2xl">{title}</h1>
       </div>
       {children}
@@ -68,6 +69,7 @@ export function OnboardingPage() {
       faculty: faculty.trim() || undefined,
       major: major.trim() || undefined,
     });
+    celebrate('onboarding', 'grape');
     navigate('/', { replace: true });
   }
 

@@ -1,3 +1,4 @@
+import { CountUp } from '@/components/motion/CountUp';
 import { cx } from '@/lib/cx';
 import { formatGpa } from '@/lib/numbers';
 
@@ -15,7 +16,7 @@ export function GpaStat({
     <div role="group" aria-label={label} className="grid">
       <span className="text-sm text-muted">{label}</span>
       <span className={cx('font-heading tabular-nums', big ? 'text-5xl' : 'text-3xl')}>
-        {formatGpa(value)}
+        {value === null ? formatGpa(null) : <CountUp value={value} format={formatGpa} />}
       </span>
     </div>
   );

@@ -1,3 +1,5 @@
+import { CountUp } from '@/components/motion/CountUp';
+import { FloatingPoints } from '@/components/motion/FloatingPoints';
 import { SpringRing } from '@/components/motion/SpringRing';
 import { t } from '@/copy/id';
 import type { ColorKey } from '@/lib/colors';
@@ -19,8 +21,9 @@ export function GradeRing({
     <div
       role="img"
       aria-label={t.summary.ring(n, summary.projectedLetter)}
-      className="justify-self-center"
+      className="relative justify-self-center"
     >
+      <FloatingPoints value={summary.secured} />
       <SpringRing
         value={summary.projected}
         innerValue={summary.secured}
@@ -30,7 +33,9 @@ export function GradeRing({
       >
         <span className="grid justify-items-center leading-none">
           <span className="font-heading text-6xl">{summary.projectedLetter}</span>
-          <span className="mt-1 font-heading text-lg tabular-nums">{n}</span>
+          <span className="mt-1 font-heading text-lg tabular-nums">
+            <CountUp value={summary.projected} />
+          </span>
         </span>
       </SpringRing>
     </div>

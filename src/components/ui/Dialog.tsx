@@ -14,24 +14,28 @@ export function DialogContent({
   description,
   children,
   side = false,
+  full = false,
 }: {
   title: string;
   description?: string;
   children: ReactNode;
   /** A sheet that slides in from the right on a laptop (still a bottom sheet on a phone). */
   side?: boolean;
+  /** Fills the whole screen (the toys in Ruang Santai). */
+  full?: boolean;
 }) {
+  const sheet = 'inset-x-0 bottom-0 max-h-[90dvh] rounded-t-card';
+  const shape = full
+    ? 'inset-0 rounded-none'
+    : side
+      ? `${sheet} sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[min(30rem,100vw)] sm:rounded-l-card sm:rounded-tr-none`
+      : `${sheet} sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[min(32rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-card`;
   return (
     <Primitive.Portal>
       <Primitive.Overlay className="fixed inset-0 z-40 bg-ink/50" />
       <Primitive.Content
         {...(description ? {} : { 'aria-describedby': undefined })}
-        className={cx(
-          'sticker fixed inset-x-0 bottom-0 z-50 max-h-[90dvh] overflow-y-auto rounded-t-card bg-card p-6',
-          side
-            ? 'sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[min(30rem,100vw)] sm:rounded-l-card sm:rounded-tr-none'
-            : 'sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[min(32rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-card',
-        )}
+        className={cx('sticker fixed z-50 overflow-y-auto bg-card p-6', shape)}
       >
         <Primitive.Title className="pr-12 font-heading text-2xl">{title}</Primitive.Title>
         {description && (

@@ -1,7 +1,9 @@
 import { create } from 'zustand';
+import { cheer } from '@/components/mascot/sellyStore';
 import { db } from '@/db/db';
 import { moveTask, updateTask } from '@/db/repo';
 import type { Task } from '@/db/types';
+import { celebrate } from '@/lib/celebrate';
 
 /** The item whose score we are asking for after a linked task was finished, if any. */
 export const useScorePrompt = create<{ itemId: string | null }>(() => ({ itemId: null }));
@@ -13,6 +15,10 @@ export const useScorePrompt = create<{ itemId: string | null }>(() => ({ itemId:
 export async function changeStatus(task: Task, status: Task['status'], index?: number) {
   if (index === undefined) await updateTask(task.id, { status });
   else await moveTask(task.id, status, index);
+  if (status === 'done' && task.status !== 'done') {
+    celebrate(`task:${task.id}`, 'mint');
+    cheer('task-done');
+  }
   if (status === 'done' && task.status !== 'done' && task.itemId) {
     const item = await db.items.get(task.itemId);
     if (item && item.deletedAt === null && item.score === null) {

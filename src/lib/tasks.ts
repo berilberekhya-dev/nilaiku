@@ -63,3 +63,12 @@ export function weeklyCompletion(tasks: Task[], today: Date): { done: number; to
   const relevant = tasks.filter((t) => inWeek(t.dueDate) || inWeek(completedDay(t)));
   return { done: relevant.filter((t) => t.status === 'done').length, total: relevant.length };
 }
+
+/** Tasks finished this week (Monday to Sunday): each one waters the sprout. */
+export function doneThisWeek(tasks: Task[], today: Date): number {
+  const { start, end } = weekOf(today);
+  return tasks.filter((t) => {
+    const day = t.status === 'done' ? completedDay(t) : undefined;
+    return !!day && day >= start && day <= end;
+  }).length;
+}

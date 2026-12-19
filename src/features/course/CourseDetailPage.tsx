@@ -1,7 +1,8 @@
 import { ArrowLeft } from 'lucide-react';
 import { Accordion } from 'radix-ui';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { cheer } from '@/components/mascot/sellyStore';
 import { BouncingCellLoader } from '@/components/decor/BouncingCellLoader';
 import { EmptyState } from '@/components/decor/EmptyState';
 import { Button } from '@/components/ui/Button';
@@ -12,6 +13,7 @@ import { t } from '@/copy/id';
 import { useCourseTree, useGradingSettings } from '@/db/hooks';
 import { deleteCourse, restore } from '@/db/repo';
 import { analyze, effectiveWeights, requiredScores, simulate, suggestTargets } from '@/lib/grading';
+import { celebrate } from '@/lib/celebrate';
 import { formatNumber } from '@/lib/numbers';
 import { useUi } from '@/store/ui';
 import { tone, type ColorKey } from '@/lib/colors';
@@ -70,6 +72,18 @@ export function CourseDetailPage() {
     }
     return out;
   }, [analysis, required, distribution, simulating, planned]);
+
+  // the chosen target is safe now: confetti in the course color, once per course and letter
+  const securedKey =
+    course && course.targetGrade && required?.status === 'secured'
+      ? `target:${course.id}:${course.targetGrade}`
+      : null;
+  const securedColor = (course?.color ?? 'mint') as ColorKey;
+  useEffect(() => {
+    if (!securedKey) return;
+    celebrate(securedKey, securedColor);
+    cheer('target-reached');
+  }, [securedKey, securedColor]);
 
   if (found === undefined) return <BouncingCellLoader />;
   if (found === null || !course || !summary || !suggestions) {
@@ -166,6 +180,7 @@ export function CourseDetailPage() {
                 stat={summary.components.find((s) => s.componentId === c.id)!}
                 weights={weights}
                 hints={hints}
+                scale={course.scale}
               />
             ))}
           </Accordion.Root>

@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { CountUp } from '@/components/motion/CountUp';
 import { Chip } from '@/components/ui/Chip';
 import { t } from '@/copy/id';
 import { tone, type ColorKey } from '@/lib/colors';
@@ -42,7 +43,9 @@ export function CourseCard({
           <span className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span>
               {t.summary.prediction}{' '}
-              <b className="tabular-nums">{formatNumber(summary.projected)}</b>
+              <b className="tabular-nums">
+                <CountUp value={summary.projected} />
+              </b>
             </span>
             {target && (
               <Chip color={TIER_COLOR[target.tier]}>

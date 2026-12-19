@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Selly } from '@/components/mascot/Selly';
+import { LiveSelly } from '@/components/mascot/LiveSelly';
 
 /** Selly, a short message and one clear button. */
 export function EmptyState({
@@ -13,7 +13,7 @@ export function EmptyState({
 }) {
   return (
     <div className="grid justify-items-center gap-3 py-10 text-center">
-      <Selly size={112} />
+      <LiveSelly size={112} />
       <h2 className="font-heading text-2xl">{title}</h2>
       <p className="max-w-sm text-muted">{body}</p>
       {action}

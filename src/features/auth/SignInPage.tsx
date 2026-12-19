@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { BackgroundBlobs } from '@/components/decor/BackgroundBlobs';
 import { BouncingCellLoader } from '@/components/decor/BouncingCellLoader';
-import { Selly } from '@/components/mascot/Selly';
+import { LiveSelly } from '@/components/mascot/LiveSelly';
 import { Button } from '@/components/ui/Button';
 import { Field, inputClass } from '@/components/ui/Field';
 import { useAuth } from '@/auth/useAuth';
@@ -43,7 +43,7 @@ export function SignInPage() {
       <BackgroundBlobs />
       <div className="sticker relative z-10 grid w-full max-w-md gap-5 rounded-card bg-card p-6">
         <div className="flex items-center gap-4">
-          <Selly size={88} className="shrink-0" />
+          <LiveSelly size={88} className="shrink-0" />
           <div>
             <h1 className="font-heading text-3xl">{t.app.name}</h1>
             <p className="text-muted">{t.auth.tagline}</p>

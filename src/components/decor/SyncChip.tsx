@@ -8,8 +8,8 @@ const COLOR = { synced: 'mint', syncing: 'sky', offline: 'sunshine', error: 'cor
 /** Header chip with the sync state. Guests have nothing to sync, so it stays away. */
 export function SyncChip() {
   const auth = useAuth();
-  const { status, error } = useSyncStatus();
-  if (auth.status !== 'signedIn') return null;
+  const { status, error, ready } = useSyncStatus();
+  if (auth.status !== 'signedIn' || !ready) return null;
   return (
     <span role="status" className="flex items-center gap-2">
       <Chip color={COLOR[status]} title={error ?? undefined}>

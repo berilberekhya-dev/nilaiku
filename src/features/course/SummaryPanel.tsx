@@ -1,4 +1,6 @@
+import { cheer } from '@/components/mascot/sellyStore';
 import { Card } from '@/components/ui/Card';
+import { BreathButton } from '@/features/play/BreathButton';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { t } from '@/copy/id';
@@ -86,7 +88,12 @@ export function SummaryPanel({
           <TargetPicker
             tiers={suggestions.tiers}
             selected={course.targetGrade}
-            onSelect={(letter) => updateCourse(course.id, { targetGrade: letter })}
+            onSelect={(letter) => {
+              void updateCourse(course.id, { targetGrade: letter });
+              const tier = suggestions.tiers.find((r) => r.letter === letter)?.tier;
+              if (tier === 'aman') cheer('target-reached');
+              else if (tier && tier !== 'mustahil') cheer('target-reachable');
+            }}
             onClear={() => updateCourse(course.id, { targetGrade: undefined })}
           />
           <p className="text-sm text-muted">{message}</p>
@@ -152,6 +159,7 @@ export function SummaryPanel({
         ) : (
           <FinalizeButton course={course} />
         )}
+        <BreathButton />
       </Card>
     </section>
   );

@@ -1,15 +1,17 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router';
-import { Selly } from '@/components/mascot/Selly';
+import { LiveSelly } from '@/components/mascot/LiveSelly';
 import { buttonClass } from '@/components/ui/buttonClass';
 import { t } from '@/copy/id';
 import { useGradingSettings, useProfile, useSemesterTrees } from '@/db/hooks';
 import { pickActiveSemester } from '@/lib/activeSemester';
 import { greeting } from '@/lib/dates';
 import { semesterStats } from '@/lib/stats';
+import { doneThisWeek } from '@/lib/tasks';
 import { useCourseInfos, useTasks } from '@/features/tasks/useTasks';
 import { CourseStrip } from './CourseStrip';
 import { IpsHeroCard } from './IpsHeroCard';
+import { SproutWidget } from './SproutWidget';
 import { TodayTasks } from './TodayTasks';
 import { UpcomingList } from './UpcomingList';
 import { WeekCard } from './WeekCard';
@@ -30,7 +32,7 @@ export function HomePage() {
   return (
     <section className="grid gap-6">
       <div className="flex items-center gap-4">
-        <Selly size={88} className="shrink-0" />
+        <LiveSelly size={88} className="shrink-0" />
         <div>
           <h1 className="font-heading text-3xl">
             {t.home.greeting(part, profile?.nickname ?? '')} {t.home.greetingEmoji[part]}
@@ -55,7 +57,10 @@ export function HomePage() {
         <TodayTasks tasks={tasks} />
         <UpcomingList tasks={tasks} courses={courses} />
       </div>
-      <WeekCard tasks={tasks} />
+      <div className="grid gap-4 md:grid-cols-2">
+        <WeekCard tasks={tasks} />
+        <SproutWidget doneThisWeek={doneThisWeek(tasks, new Date())} />
+      </div>
 
       <Link to="/nilai" className={buttonClass('primary', 'md', 'justify-self-start')}>
         {t.home.toGrades}

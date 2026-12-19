@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { t } from '@/copy/id';
 import { addItem } from '@/db/repo';
+import type { GradeScale } from '@/db/types';
 import { tone } from '@/lib/colors';
 import { KIND_COLOR } from '@/lib/kinds';
 import { formatNumber } from '@/lib/numbers';
@@ -19,11 +20,13 @@ export function ComponentAccordionItem({
   stat,
   weights,
   hints,
+  scale,
 }: {
   component: ComponentTree;
   stat: ComponentStat;
   weights: Record<string, number>;
   hints: Record<string, ItemHint>;
+  scale: GradeScale;
 }) {
   const custom = component.itemWeighting === 'custom';
   const customTotal = component.items.reduce((sum, i) => sum + (i.customWeight ?? 0), 0);
@@ -79,6 +82,7 @@ export function ComponentAccordionItem({
                 component={component}
                 weight={weights[item.id] ?? 0}
                 hint={hints[item.id]}
+                scale={scale}
               />
             ))}
           </ul>

@@ -1,4 +1,4 @@
-import { Selly } from '@/components/mascot/Selly';
+import { LiveSelly } from '@/components/mascot/LiveSelly';
 import { t } from '@/copy/id';
 import { ceilScore, type CourseSummary, type Insight, type Suggestions } from '@/lib/grading';
 import { formatNumber } from '@/lib/numbers';
@@ -52,7 +52,7 @@ export function SuggestionCard({
 
   return (
     <div className="flex items-start gap-3 rounded-card border-2 border-line bg-sky/30 p-4">
-      <Selly size={56} className="shrink-0" />
+      <LiveSelly size={56} className="shrink-0" />
       <div className="grid gap-1.5">
         <h3 className="font-heading text-lg">{t.summary.suggestionTitle}</h3>
         {lines.map((line) => (
