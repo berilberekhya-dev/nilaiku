@@ -7,6 +7,7 @@ export default mergeConfig(
     test: {
       include: ['src/**/*.test.{ts,tsx}'],
       environment: 'node',
+      setupFiles: ['fake-indexeddb/auto'],
       coverage: {
         provider: 'v8',
         include: ['src/lib/grading/**/*.ts'],
