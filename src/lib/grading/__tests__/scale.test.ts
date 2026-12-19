@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GradeScale } from '@/db/types';
-import { cloneScale, PRESET_ITB, PRESET_UGM } from '../presets';
+import { cloneScale, detectPreset, PRESET_ITB, PRESET_UGM } from '../presets';
 import { letterPoints, roundScore, toLetter, validateScale } from '../scale';
 
 const withRounding = (rounding: GradeScale['rounding']): GradeScale => ({
@@ -153,5 +153,24 @@ describe('validateScale', () => {
     expect(validateScale(scale([band('A', 50, Number.NaN), band('E', 0)]))).toContain(
       'points-invalid',
     );
+  });
+});
+
+describe('detectPreset', () => {
+  it('recognizes an unchanged preset, whatever its presetId says', () => {
+    expect(detectPreset({ ...cloneScale(PRESET_ITB), presetId: 'custom' })).toBe('itb');
+    expect(detectPreset(cloneScale(PRESET_UGM))).toBe('ugm');
+  });
+  it('calls anything else custom: another cut-off, letter, points or rounding', () => {
+    const edited = (change: (s: GradeScale) => void) => {
+      const s = cloneScale(PRESET_ITB);
+      change(s);
+      return detectPreset(s);
+    };
+    expect(edited((s) => (s.bands[0]!.min = 85))).toBe('custom');
+    expect(edited((s) => (s.bands[1]!.letter = 'A-'))).toBe('custom');
+    expect(edited((s) => (s.bands[2]!.points = 2.9))).toBe('custom');
+    expect(edited((s) => (s.rounding = 'integer'))).toBe('custom');
+    expect(edited((s) => s.bands.pop())).toBe('custom');
   });
 });

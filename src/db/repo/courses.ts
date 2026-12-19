@@ -2,9 +2,10 @@ import { cloneScale, PRESET_ITB } from '@/lib/grading';
 import { db } from '../db';
 import { getUserId } from '../identity';
 import { COMPONENT_TEMPLATES, type TemplateId } from '../templates';
-import type { Component, Course, ID } from '../types';
+import type { Component, Course, GradeScale, ID } from '../types';
 import {
   componentRefs,
+  isLive,
   newId,
   nextOrder,
   patch,
@@ -81,5 +82,32 @@ export function deleteCourse(id: ID): Promise<Deleted> {
     ];
     await softDelete(refs);
     return refs;
+  });
+}
+
+/** The scales courses had before `applyScaleToSemester`, so Undo can put them back. */
+export type ScaleUndo = { courseId: ID; scale: GradeScale }[];
+
+/** "Terapkan ke semua mata kuliah semester ini": each live course gets its own copy. */
+export function applyScaleToSemester(semesterId: ID, scale: GradeScale): Promise<ScaleUndo> {
+  return db.transaction('rw', db.courses, db.outbox, async () => {
+    const courses = (await db.courses.where('semesterId').equals(semesterId).toArray()).filter(
+      isLive,
+    );
+    await save(
+      'courses',
+      courses.map((c) => ({ ...c, scale: cloneScale(scale) })),
+    );
+    return courses.map((c) => ({ courseId: c.id, scale: c.scale }));
+  });
+}
+
+export function undoScales(undo: ScaleUndo): Promise<void> {
+  return db.transaction('rw', db.courses, db.outbox, async () => {
+    const rows = await db.courses.bulkGet(undo.map((u) => u.courseId));
+    await save(
+      'courses',
+      rows.flatMap((c, i) => (c ? [{ ...c, scale: undo[i]!.scale }] : [])),
+    );
   });
 }

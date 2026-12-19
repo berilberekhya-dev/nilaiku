@@ -4,6 +4,7 @@ import { db } from '../db';
 import {
   addItem,
   addItems,
+  applyScaleToSemester,
   completeOnboarding,
   createComponent,
   createCourse,
@@ -16,6 +17,7 @@ import {
   restore,
   saveProfile,
   setScore,
+  undoScales,
   updateComponent,
   updateCourse,
   updateItem,
@@ -322,5 +324,48 @@ describe('profile and onboarding', () => {
     expect(p.university).toBe('Universitas Lain');
     expect(p.defaultScale.presetId).toBe('custom');
     expect(p.defaultScale.bands).toEqual(PRESET_ITB.bands);
+  });
+});
+
+describe('applying a scale to a semester', () => {
+  const custom = () => {
+    const scale = structuredClone(PRESET_ITB);
+    scale.bands[0]!.min = 85;
+    return scale;
+  };
+  const makeCourse = (semesterId: string, name: string) =>
+    createCourse({ semesterId, name, sks: 2, color: 'sky', emoji: '🔬', template: 'kosong' });
+
+  it('gives every course of that semester its own copy of the scale', async () => {
+    const s1 = await createSemester({ name: 'S1' });
+    const s2 = await createSemester({ name: 'S2' });
+    const a = await makeCourse(s1.id, 'A');
+    const b = await makeCourse(s1.id, 'B');
+    const other = await makeCourse(s2.id, 'Lain');
+    const before = await outboxCount();
+
+    await applyScaleToSemester(s1.id, custom());
+
+    expect((await db.courses.get(a.id))!.scale.bands[0]!.min).toBe(85);
+    expect((await db.courses.get(b.id))!.scale.bands[0]!.min).toBe(85);
+    expect((await db.courses.get(other.id))!.scale.bands[0]!.min).toBe(80);
+    expect(await outboxCount()).toBe(before + 2);
+    const copyA = (await db.courses.get(a.id))!.scale;
+    const copyB = (await db.courses.get(b.id))!.scale;
+    copyA.bands[0]!.min = 99;
+    expect(copyB.bands[0]!.min).toBe(85);
+  });
+
+  it('skips deleted courses and can be undone', async () => {
+    const s1 = await createSemester({ name: 'S1' });
+    const a = await makeCourse(s1.id, 'A');
+    const gone = await makeCourse(s1.id, 'Hilang');
+    await deleteCourse(gone.id);
+
+    const undo = await applyScaleToSemester(s1.id, custom());
+    expect((await db.courses.get(gone.id))!.scale.bands[0]!.min).toBe(80);
+
+    await undoScales(undo);
+    expect((await db.courses.get(a.id))!.scale.bands[0]!.min).toBe(80);
   });
 });

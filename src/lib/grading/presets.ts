@@ -41,3 +41,15 @@ export const PRESETS: Record<string, GradeScale> = {
 
 /** A fresh copy, so editing a course's scale never touches the preset or the profile default. */
 export const cloneScale = (scale: GradeScale): GradeScale => structuredClone(scale);
+
+const sameScale = (a: GradeScale, b: GradeScale) =>
+  a.rounding === b.rounding &&
+  a.bands.length === b.bands.length &&
+  a.bands.every((x, i) => {
+    const y = b.bands[i]!;
+    return x.letter === y.letter && x.min === y.min && x.points === y.points;
+  });
+
+/** 'itb' or 'ugm' when the scale equals that preset exactly, otherwise 'custom'. */
+export const detectPreset = (scale: GradeScale): string =>
+  Object.entries(PRESETS).find(([, preset]) => sameScale(scale, preset))?.[0] ?? 'custom';
