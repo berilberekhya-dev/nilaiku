@@ -2,8 +2,9 @@
 @import '@fontsource-variable/fredoka/wght.css';
 @import '@fontsource-variable/nunito/wght.css';
 
-/* Palette and type scale. Component kinds and tiers always use the same color. */
-@theme {
+/* Palette and type scale. Component kinds and tiers always use the same color.
+   `static` keeps every token in the CSS even when only inline styles refer to it. */
+@theme static {
   --color-cream: #fff8ee;
   --color-ink: #2b2140;
   --color-mint: #5ed6b0;
@@ -52,6 +53,8 @@
     background: var(--color-page);
     color: var(--color-fg);
     -webkit-tap-highlight-color: transparent;
+    /* keep focused or scrolled-to elements clear of the fixed bottom tab bar */
+    scroll-padding-bottom: 7rem;
   }
   body {
     min-height: 100dvh;
@@ -109,5 +112,27 @@
 }
 html[data-reduce-motion='true'] .drift-a,
 html[data-reduce-motion='true'] .drift-b {
+  animation: none;
+}
+
+/* Loading: a cell that bounces (transform only). */
+@keyframes bounce-cell {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  50% {
+    transform: translateY(-18px) scale(0.94, 1.06);
+  }
+}
+@utility bounce-cell {
+  animation: bounce-cell 0.9s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bounce-cell {
+    animation: none;
+  }
+}
+html[data-reduce-motion='true'] .bounce-cell {
   animation: none;
 }

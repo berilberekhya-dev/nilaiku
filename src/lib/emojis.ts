@@ -1,0 +1,23 @@
+/** The 20 science emojis a mata kuliah can wear. */
+export const SCIENCE_EMOJIS = [
+  '🧪',
+  '🔬',
+  '🧬',
+  '🌱',
+  '🦠',
+  '🧫',
+  '⚗️',
+  '🔭',
+  '🧮',
+  '📐',
+  '📚',
+  '🌿',
+  '🧠',
+  '⚛️',
+  '🌍',
+  '⚡',
+  '💧',
+  '🦋',
+  '🍃',
+  '🧊',
+];

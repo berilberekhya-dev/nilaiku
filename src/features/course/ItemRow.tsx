@@ -1,0 +1,74 @@
+import { Pencil } from 'lucide-react';
+import { NumberInput } from '@/components/ui/NumberInput';
+import { t } from '@/copy/id';
+import { setScore, updateItem } from '@/db/repo';
+import type { Component, Item } from '@/db/types';
+import { cx } from '@/lib/cx';
+import { formatDay } from '@/lib/dates';
+import { formatNumber } from '@/lib/numbers';
+import { EditItemDialog } from './EditItemDialog';
+
+export function ItemRow({
+  item,
+  component,
+  weight,
+}: {
+  item: Item;
+  component: Component;
+  /** Effective weight, percent of the whole course. */
+  weight: number;
+}) {
+  const graded = item.score !== null;
+  return (
+    <li className="grid gap-2 rounded-2xl border-2 border-line/25 p-3 sm:grid-cols-[1fr_auto] sm:items-center">
+      <div className="flex min-w-0 items-center gap-3">
+        <span
+          role="img"
+          aria-label={graded ? t.grades.graded : t.grades.notGraded}
+          className={cx(
+            'size-3.5 shrink-0 rounded-full border-2 border-line',
+            graded ? 'bg-mint' : 'bg-card',
+          )}
+        />
+        <div className="min-w-0">
+          <p className="truncate font-bold">{item.name}</p>
+          <p className="text-sm text-muted">
+            {t.grades.itemWeight(formatNumber(weight))}
+            {item.dueDate && ` · ${formatDay(item.dueDate)}`}
+          </p>
+        </div>
+      </div>
+      <div className="flex items-start gap-2">
+        {component.itemWeighting === 'custom' && (
+          <NumberInput
+            aria-label={t.grades.itemCustomWeight(item.name)}
+            value={item.customWeight ?? null}
+            onCommit={(v) => updateItem(item.id, { customWeight: v ?? undefined })}
+            min={0}
+            max={100}
+            suffix="%"
+            className="w-24"
+          />
+        )}
+        <NumberInput
+          aria-label={t.grades.itemScore(item.name)}
+          value={item.score}
+          onCommit={(v) => setScore(item.id, v)}
+          min={0}
+          max={item.maxScore}
+          suffix={t.grades.itemMax(formatNumber(item.maxScore))}
+          className="w-36"
+        />
+        <EditItemDialog item={item}>
+          <button
+            type="button"
+            aria-label={t.grades.editItem(item.name)}
+            className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-grape/25"
+          >
+            <Pencil className="size-5" aria-hidden />
+          </button>
+        </EditItemDialog>
+      </div>
+    </li>
+  );
+}

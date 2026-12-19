@@ -5,6 +5,8 @@ import { RouterProvider } from 'react-router/dom';
 import { routes } from '@/app/routes';
 import '@/styles/index.css';
 
+if (import.meta.env.DEV) void import('./dev');
+
 const router = createBrowserRouter(routes);
 
 createRoot(document.getElementById('root')!).render(

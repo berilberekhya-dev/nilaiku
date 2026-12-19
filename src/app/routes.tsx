@@ -1,25 +1,43 @@
 import type { RouteObject } from 'react-router';
 import { t } from '@/copy/id';
+import { CourseDetailPage } from '@/features/course/CourseDetailPage';
+import { HomePage } from '@/features/home/HomePage';
+import { OnboardingPage } from '@/features/onboarding/OnboardingPage';
+import { SemesterDetailPage } from '@/features/semesters/SemesterDetailPage';
+import { SemesterListPage } from '@/features/semesters/SemesterListPage';
 import { AppShell } from './AppShell';
 import { NotFoundPage } from './NotFoundPage';
+import { RequireOnboarded } from './RequireOnboarded';
+import { Root } from './Root';
 import { Stub } from './Stub';
 
-// Sign-in and onboarding are full screen; everything else lives inside the shell.
+// Sign-in and onboarding are full screen; everything else needs an onboarded profile and
+// lives inside the shell.
 export const routes: RouteObject[] = [
-  { path: '/masuk', element: <Stub title={t.pages.signIn} /> },
-  { path: '/mulai', element: <Stub title={t.pages.onboarding} /> },
   {
-    element: <AppShell />,
+    element: <Root />,
     children: [
-      { index: true, element: <Stub title={t.pages.home} /> },
-      { path: 'nilai', element: <Stub title={t.pages.grades} /> },
-      { path: 'nilai/:semesterId', element: <Stub title={t.pages.semester} /> },
-      { path: 'nilai/:semesterId/:courseId', element: <Stub title={t.pages.course} /> },
-      { path: 'tugas', element: <Stub title={t.pages.tasks} /> },
-      { path: 'santai', element: <Stub title={t.pages.play} /> },
-      { path: 'pengaturan', element: <Stub title={t.pages.settings} /> },
-      { path: 'privasi', element: <Stub title={t.pages.privacy} /> },
-      { path: '*', element: <NotFoundPage /> },
+      { path: '/masuk', element: <Stub title={t.pages.signIn} /> },
+      { path: '/mulai', element: <OnboardingPage /> },
+      {
+        element: <RequireOnboarded />,
+        children: [
+          {
+            element: <AppShell />,
+            children: [
+              { index: true, element: <HomePage /> },
+              { path: 'nilai', element: <SemesterListPage /> },
+              { path: 'nilai/:semesterId', element: <SemesterDetailPage /> },
+              { path: 'nilai/:semesterId/:courseId', element: <CourseDetailPage /> },
+              { path: 'tugas', element: <Stub title={t.pages.tasks} /> },
+              { path: 'santai', element: <Stub title={t.pages.play} /> },
+              { path: 'pengaturan', element: <Stub title={t.pages.settings} /> },
+              { path: 'privasi', element: <Stub title={t.pages.privacy} /> },
+              { path: '*', element: <NotFoundPage /> },
+            ],
+          },
+        ],
+      },
     ],
   },
 ];

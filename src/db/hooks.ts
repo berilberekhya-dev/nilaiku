@@ -41,11 +41,9 @@ export function useCourseTree(
   const trees = useSemesterTrees();
   return useMemo(() => {
     if (trees === undefined) return undefined;
-    for (const semester of trees) {
-      const course = semester.courses.find((c) => c.id === courseId);
-      if (course) return { semester, course };
-    }
-    return null;
+    const semester = trees.find((s) => s.courses.some((c) => c.id === courseId));
+    const course = semester?.courses.find((c) => c.id === courseId);
+    return semester && course ? { semester, course } : null;
   }, [trees, courseId]);
 }
 

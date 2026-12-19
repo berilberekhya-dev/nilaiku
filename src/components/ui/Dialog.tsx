@@ -1,0 +1,41 @@
+import { X } from 'lucide-react';
+import { Dialog as Primitive } from 'radix-ui';
+import type { ReactNode } from 'react';
+import { t } from '@/copy/id';
+
+export const Dialog = Primitive.Root;
+export const DialogTrigger = Primitive.Trigger;
+export const DialogClose = Primitive.Close;
+
+/** A centered card on desktop and a bottom sheet on a phone. */
+export function DialogContent({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Primitive.Portal>
+      <Primitive.Overlay className="fixed inset-0 z-40 bg-ink/50" />
+      <Primitive.Content
+        {...(description ? {} : { 'aria-describedby': undefined })}
+        className="sticker fixed inset-x-0 bottom-0 z-50 max-h-[90dvh] overflow-y-auto rounded-t-card bg-card p-6 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[min(32rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-card"
+      >
+        <Primitive.Title className="pr-12 font-heading text-2xl">{title}</Primitive.Title>
+        {description && (
+          <Primitive.Description className="mt-1 text-muted">{description}</Primitive.Description>
+        )}
+        <div className="mt-4">{children}</div>
+        <Primitive.Close
+          aria-label={t.common.close}
+          className="absolute right-4 top-4 grid size-10 place-items-center rounded-full border-2 border-transparent hover:bg-grape/25"
+        >
+          <X className="size-5" aria-hidden />
+        </Primitive.Close>
+      </Primitive.Content>
+    </Primitive.Portal>
+  );
+}

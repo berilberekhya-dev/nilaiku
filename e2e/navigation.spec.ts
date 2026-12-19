@@ -1,14 +1,15 @@
 import { expect, test } from '@playwright/test';
+import { seedProfile } from './helpers';
 
 const destinations = [
   { label: 'Nilai', path: '/nilai', heading: 'Nilai' },
   { label: 'Tugas', path: '/tugas', heading: 'Tugas' },
   { label: 'Santai', path: '/santai', heading: 'Ruang Santai' },
-  { label: 'Beranda', path: '/', heading: 'Beranda' },
+  { label: 'Beranda', path: '/', heading: /^Selamat/ },
 ];
 
 test('the main menu opens every page', async ({ page, isMobile }) => {
-  await page.goto('/');
+  await seedProfile(page);
   const nav = page.getByRole('navigation', { name: isMobile ? 'Menu bawah' : 'Menu utama' });
   await expect(nav).toBeVisible();
   for (const d of destinations) {
@@ -19,7 +20,7 @@ test('the main menu opens every page', async ({ page, isMobile }) => {
 });
 
 test('settings is reachable on both screen sizes', async ({ page }) => {
-  await page.goto('/');
+  await seedProfile(page);
   await page.getByRole('link', { name: 'Pengaturan' }).click();
   await expect(page).toHaveURL((url) => url.pathname === '/pengaturan');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pengaturan');
@@ -27,7 +28,7 @@ test('settings is reachable on both screen sizes', async ({ page }) => {
 
 test('desktop sidebar is 240px wide and can collapse', async ({ page, isMobile }) => {
   test.skip(isMobile, 'the sidebar only exists on desktop');
-  await page.goto('/');
+  await seedProfile(page);
   const nav = page.getByRole('navigation', { name: 'Menu utama' });
   const width = async () => (await nav.boundingBox())!.width;
   expect(await width()).toBe(240);
@@ -39,7 +40,7 @@ test('desktop sidebar is 240px wide and can collapse', async ({ page, isMobile }
 
 test('mobile has the center add button and never scrolls sideways', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'the bottom tabs only exist on mobile');
-  await page.goto('/');
+  await seedProfile(page);
   await expect(page.getByRole('button', { name: 'Tambah' })).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,
@@ -56,6 +57,7 @@ test('sign-in and onboarding are full screen without the menu', async ({ page })
 });
 
 test('an unknown address shows a friendly page with a way home', async ({ page }) => {
+  await seedProfile(page);
   await page.goto('/ngawur');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('tidak ketemu');
   await page.getByRole('link', { name: 'Ke Beranda' }).click();
