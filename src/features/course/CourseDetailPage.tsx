@@ -18,6 +18,7 @@ import { tone, type ColorKey } from '@/lib/colors';
 import { CourseDialog } from '@/features/semesters/CourseDialog';
 import { ComponentAccordionItem } from './ComponentAccordion';
 import { ComponentDialog } from './ComponentDialog';
+import { CutoffChip } from './CutoffChip';
 import type { ItemHint } from './ItemRow';
 import { SummaryPanel } from './SummaryPanel';
 import { WeightBar } from './WeightBar';
@@ -147,7 +148,10 @@ export function CourseDetailPage() {
         </aside>
 
         <div className="grid gap-6 lg:col-start-1 lg:row-start-1">
-          <h2 className="font-heading text-2xl">{t.grades.heading}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-heading text-2xl">{t.grades.heading}</h2>
+            <CutoffChip course={course} />
+          </div>
           <WeightBar course={course} summary={summary} />
           <Accordion.Root
             type="multiple"

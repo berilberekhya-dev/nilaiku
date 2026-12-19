@@ -65,3 +65,30 @@ export async function openFirstCourse(page: Page) {
   });
   await page.goto(path);
 }
+
+/** Adds a course to the sample semester with the Standar template. */
+export async function addCourse(page: Page, name: string) {
+  await page.evaluate(async (n) => {
+    const api = (window as unknown as Api).nilaiku;
+    const semester = (await api.db.semesters.toArray())[0]!;
+    await api.createCourse({
+      semesterId: semester.id,
+      name: n,
+      sks: 3,
+      color: 'sky',
+      emoji: '🧬',
+      template: 'standar',
+    });
+  }, name);
+}
+
+/** Opens the course page of the course with this name. */
+export async function openCourse(page: Page, name: string) {
+  const path = await page.evaluate(async (n) => {
+    const course = (await (window as unknown as Api).nilaiku.db.courses.toArray()).find(
+      (c) => c.name === n,
+    )!;
+    return `/nilai/${course.semesterId}/${course.id}`;
+  }, name);
+  await page.goto(path);
+}

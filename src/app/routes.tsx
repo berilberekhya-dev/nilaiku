@@ -3,6 +3,7 @@ import { t } from '@/copy/id';
 import { CourseDetailPage } from '@/features/course/CourseDetailPage';
 import { HomePage } from '@/features/home/HomePage';
 import { OnboardingPage } from '@/features/onboarding/OnboardingPage';
+import { SettingsPage } from '@/features/settings/SettingsPage';
 import { SemesterDetailPage } from '@/features/semesters/SemesterDetailPage';
 import { SemesterListPage } from '@/features/semesters/SemesterListPage';
 import { AppShell } from './AppShell';
@@ -31,7 +32,7 @@ export const routes: RouteObject[] = [
               { path: 'nilai/:semesterId/:courseId', element: <CourseDetailPage /> },
               { path: 'tugas', element: <Stub title={t.pages.tasks} /> },
               { path: 'santai', element: <Stub title={t.pages.play} /> },
-              { path: 'pengaturan', element: <Stub title={t.pages.settings} /> },
+              { path: 'pengaturan', element: <SettingsPage /> },
               { path: 'privasi', element: <Stub title={t.pages.privacy} /> },
               { path: '*', element: <NotFoundPage /> },
             ],
