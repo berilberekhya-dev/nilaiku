@@ -13,6 +13,19 @@ interface UiState {
   /** The center + button of the phone tab bar opens the quick add dialog. */
   quickAddOpen: boolean;
   setQuickAddOpen: (open: boolean) => void;
+  // Device-only preferences, never synced.
+  theme: 'pagi' | 'senja';
+  setTheme: (t: 'pagi' | 'senja') => void;
+  reduceMotion: 'system' | 'on' | 'off';
+  setReduceMotion: (m: 'system' | 'on' | 'off') => void;
+  /** Pops and chimes: off until she turns them on. */
+  sound: boolean;
+  setSound: (on: boolean) => void;
+  /** Ruang Santai stats: bubbles popped so far, and minutes spent there per day (yyyy-MM-dd). */
+  bubblesPopped: number;
+  addBubbles: (n: number) => void;
+  relaxMinutes: Record<string, number>;
+  addRelaxMinutes: (day: string, minutes: number) => void;
 }
 
 export const useUi = create<UiState>()(
@@ -26,13 +39,31 @@ export const useUi = create<UiState>()(
       setTasksView: (tasksView) => set({ tasksView }),
       quickAddOpen: false,
       setQuickAddOpen: (quickAddOpen) => set({ quickAddOpen }),
+      theme: 'pagi',
+      setTheme: (theme) => set({ theme }),
+      reduceMotion: 'system',
+      setReduceMotion: (reduceMotion) => set({ reduceMotion }),
+      sound: false,
+      setSound: (sound) => set({ sound }),
+      bubblesPopped: 0,
+      addBubbles: (n) => set((s) => ({ bubblesPopped: s.bubblesPopped + n })),
+      relaxMinutes: {},
+      addRelaxMinutes: (day, minutes) =>
+        set((s) => ({
+          relaxMinutes: { ...s.relaxMinutes, [day]: (s.relaxMinutes[day] ?? 0) + minutes },
+        })),
     }),
     {
       name: 'nilaiku-ui',
-      partialize: ({ sidebarCollapsed, distribution, tasksView }) => ({
-        sidebarCollapsed,
-        distribution,
-        tasksView,
+      partialize: (s) => ({
+        sidebarCollapsed: s.sidebarCollapsed,
+        distribution: s.distribution,
+        tasksView: s.tasksView,
+        theme: s.theme,
+        reduceMotion: s.reduceMotion,
+        sound: s.sound,
+        bubblesPopped: s.bubblesPopped,
+        relaxMinutes: s.relaxMinutes,
       }),
     },
   ),
