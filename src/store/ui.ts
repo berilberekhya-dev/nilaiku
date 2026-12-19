@@ -21,6 +21,9 @@ interface UiState {
   /** Pops and chimes: off until she turns them on. */
   sound: boolean;
   setSound: (on: boolean) => void;
+  /** She waved off the "install the app" nudge on Beranda. */
+  installHidden: boolean;
+  hideInstall: () => void;
   /** Ruang Santai stats: bubbles popped so far, and minutes spent there per day (yyyy-MM-dd). */
   bubblesPopped: number;
   addBubbles: (n: number) => void;
@@ -45,6 +48,8 @@ export const useUi = create<UiState>()(
       setReduceMotion: (reduceMotion) => set({ reduceMotion }),
       sound: false,
       setSound: (sound) => set({ sound }),
+      installHidden: false,
+      hideInstall: () => set({ installHidden: true }),
       bubblesPopped: 0,
       addBubbles: (n) => set((s) => ({ bubblesPopped: s.bubblesPopped + n })),
       relaxMinutes: {},
@@ -62,6 +67,7 @@ export const useUi = create<UiState>()(
         theme: s.theme,
         reduceMotion: s.reduceMotion,
         sound: s.sound,
+        installHidden: s.installHidden,
         bubblesPopped: s.bubblesPopped,
         relaxMinutes: s.relaxMinutes,
       }),

@@ -2,6 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 const PORT = 5173;
 const AUTH_PORT = 5174;
+const PREVIEW_PORT = 4173;
 const FAKE_SUPABASE = 'http://localhost:54321'; // never reached: auth.spec answers every request itself
 
 export default defineConfig({
@@ -16,15 +17,25 @@ export default defineConfig({
   projects: [
     {
       name: 'mobile',
-      testIgnore: /auth\.spec/,
+      testIgnore: /(auth|pwa)\.spec/,
       use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
     },
-    { name: 'desktop', testIgnore: /auth\.spec/, use: { viewport: { width: 1280, height: 800 } } },
+    {
+      name: 'desktop',
+      testIgnore: /(auth|pwa)\.spec/,
+      use: { viewport: { width: 1280, height: 800 } },
+    },
     {
       // the same app, started with Supabase settings so the sign-in and sync screens are on
       name: 'auth',
       testMatch: /auth\.spec/,
       use: { baseURL: `http://localhost:${AUTH_PORT}`, viewport: { width: 1280, height: 800 } },
+    },
+    {
+      // the production build served as is: this is where the service worker and offline use are real
+      name: 'pwa',
+      testMatch: /pwa\.spec/,
+      use: { baseURL: `http://localhost:${PREVIEW_PORT}`, viewport: { width: 390, height: 844 } },
     },
   ],
   webServer: [
@@ -40,6 +51,13 @@ export default defineConfig({
       url: `http://localhost:${AUTH_PORT}`,
       reuseExistingServer: true,
       env: { VITE_SUPABASE_URL: FAKE_SUPABASE, VITE_SUPABASE_ANON_KEY: 'test-anon-key' },
+    },
+    {
+      command: `npm run build && npx vite preview --port ${PREVIEW_PORT} --strictPort`,
+      url: `http://localhost:${PREVIEW_PORT}`,
+      reuseExistingServer: false,
+      timeout: 180_000,
+      env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' },
     },
   ],
 });

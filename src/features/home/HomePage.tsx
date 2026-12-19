@@ -10,6 +10,7 @@ import { semesterStats } from '@/lib/stats';
 import { doneThisWeek } from '@/lib/tasks';
 import { useCourseInfos, useTasks } from '@/features/tasks/useTasks';
 import { CourseStrip } from './CourseStrip';
+import { InstallBanner } from './InstallBanner';
 import { IpsHeroCard } from './IpsHeroCard';
 import { SproutWidget } from './SproutWidget';
 import { TodayTasks } from './TodayTasks';
@@ -41,6 +42,7 @@ export function HomePage() {
         </div>
       </div>
 
+      <InstallBanner />
       {active && stats && (
         <IpsHeroCard
           semesterName={active.name}

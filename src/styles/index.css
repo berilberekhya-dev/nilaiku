@@ -1,6 +1,5 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/fredoka/wght.css';
-@import '@fontsource-variable/nunito/wght.css';
+@import './fonts.css';
 
 /* Palette and type scale. Component kinds and tiers always use the same color.
    `static` keeps every token in the CSS even when only inline styles refer to it. */

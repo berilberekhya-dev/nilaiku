@@ -1,8 +1,10 @@
 import { BouncingCellLoader } from '@/components/decor/BouncingCellLoader';
 import { t } from '@/copy/id';
 import { useProfile } from '@/db/hooks';
+import { AboutSettings } from './AboutSettings';
 import { AccountSettings } from './AccountSettings';
 import { AppearanceSettings } from './AppearanceSettings';
+import { DataSettings } from './DataSettings';
 import { DefaultScaleSettings } from './DefaultScaleSettings';
 import { ProfileSettings } from './ProfileSettings';
 import { SuggestionSettings } from './SuggestionSettings';
@@ -19,6 +21,8 @@ export function SettingsPage() {
       <DefaultScaleSettings profile={profile} />
       <SuggestionSettings profile={profile} />
       <AppearanceSettings />
+      <DataSettings />
+      <AboutSettings />
     </div>
   );
 }

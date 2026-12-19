@@ -564,4 +564,59 @@ export const t = {
     },
     dna: { hint: 'Geser jarimu atau mouse di atas kanvas.' },
   },
+  data: {
+    heading: 'Data',
+    note: 'Cadangkan datamu, pindahkan ke perangkat lain, atau coba data contoh.',
+    export: 'Ekspor data (JSON)',
+    exported: 'Cadangan tersimpan di perangkatmu. Simpan di tempat aman ya!',
+    import: 'Impor data',
+    importTitle: 'Impor dari cadangan?',
+    importFrom: (date: string) => `Cadangan tanggal ${date}`,
+    counts: (s: number, c: number, i: number, k: number) =>
+      `${s} semester, ${c} mata kuliah, ${i} item nilai, ${k} tugas`,
+    merge: 'Gabungkan',
+    mergeNote: 'Menambah yang belum ada dan memakai versi yang lebih baru. Tidak ada yang dihapus.',
+    replace: 'Ganti semua',
+    replaceNote:
+      'Datamu di akun ini jadi sama dengan isi file. Yang tidak ada di file disembunyikan.',
+    replaceSure: 'Yakin? Data di akun ini akan diganti dengan isi file.',
+    replaceYes: 'Ya, ganti semua',
+    done: 'Selesai! Datamu sudah masuk dan akan disinkronkan.',
+    problemTitle: 'File ini belum bisa dipakai',
+    problems: {
+      'not-json': 'Isinya bukan file JSON. Mungkin file yang dipilih salah.',
+      'not-nilaiku': 'Ini bukan file cadangan Nilaiku.',
+      'newer-version':
+        'File ini dibuat dengan Nilaiku yang lebih baru. Perbarui aplikasinya dulu ya.',
+      invalid:
+        'Isi file ini kurang lengkap atau sudah diubah, jadi aku tidak berani memasukkannya.',
+    },
+    problemNext: 'Pilih file .json yang kamu ekspor dari Nilaiku (Pengaturan, bagian Data).',
+    fileLabel: 'File cadangan',
+    sample: 'Data contoh',
+    loadSample: 'Muat contoh: Semester 1',
+    removeSample: 'Hapus contoh',
+    sampleLoaded: 'Contoh sudah dimuat.',
+    sampleRemoved: 'Contoh dihapus.',
+  },
+  about: {
+    heading: 'Tentang',
+    version: (v: string) => `Nilaiku versi ${v}`,
+    privacy: 'Baca Privasi',
+    made: 'Dibuat dengan sayang 💚',
+    install: 'Pasang di perangkat ini',
+    installed: 'Nilaiku sudah terpasang di perangkat ini.',
+    installHint:
+      'Dengan dipasang, Nilaiku terbuka seperti aplikasi dan tetap jalan tanpa internet.',
+    installIos: 'Di iPhone atau iPad: ketuk tombol Bagikan, lalu pilih "Tambahkan ke Layar Utama".',
+    installOther:
+      'Di browser, buka menu lalu pilih "Pasang aplikasi" atau "Tambahkan ke layar utama".',
+    installBanner: 'Pasang Nilaiku di layar utamamu',
+    installBannerHide: 'Nanti saja',
+  },
+  pwa: {
+    update: 'Ada versi baru Nilaiku.',
+    reload: 'Muat ulang',
+    offlineReady: 'Siap dipakai tanpa internet ✨',
+  },
 } as const;
