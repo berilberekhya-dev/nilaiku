@@ -1,0 +1,18 @@
+node_modules
+dist
+coverage
+playwright-report
+test-results
+*.tsbuildinfo
+.vite
+
+# secrets live here, never committed
+.env
+.env.local
+.env.*.local
+
+# local scratch (build ledger, plan copy)
+.superpowers
+
+.DS_Store
+Thumbs.db

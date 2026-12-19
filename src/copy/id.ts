@@ -1,0 +1,35 @@
+// Every string the UI shows lives here (Indonesian, casual "kamu", warm and short),
+// so English can be added later as a second file with the same shape.
+export const t = {
+  app: { name: 'Nilaiku' },
+  nav: {
+    home: 'Beranda',
+    grades: 'Nilai',
+    tasks: 'Tugas',
+    play: 'Santai',
+    settings: 'Pengaturan',
+    main: 'Menu utama',
+    bottom: 'Menu bawah',
+    add: 'Tambah',
+    collapse: 'Ciutkan menu',
+    expand: 'Lebarkan menu',
+  },
+  pages: {
+    home: 'Beranda',
+    grades: 'Nilai',
+    semester: 'Semester',
+    course: 'Mata kuliah',
+    tasks: 'Tugas',
+    play: 'Ruang Santai',
+    settings: 'Pengaturan',
+    privacy: 'Privasi',
+    signIn: 'Masuk',
+    onboarding: 'Mulai',
+  },
+  common: { soon: 'Segera hadir ya!' },
+  notFound: {
+    title: 'Halamannya tidak ketemu',
+    body: 'Mungkin alamatnya salah ketik. Yuk balik ke Beranda!',
+    home: 'Ke Beranda',
+  },
+} as const;

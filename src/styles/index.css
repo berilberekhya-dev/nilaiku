@@ -1,0 +1,113 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/fredoka/wght.css';
+@import '@fontsource-variable/nunito/wght.css';
+
+/* Palette and type scale. Component kinds and tiers always use the same color. */
+@theme {
+  --color-cream: #fff8ee;
+  --color-ink: #2b2140;
+  --color-mint: #5ed6b0;
+  --color-sky: #6ec1ff;
+  --color-sunshine: #ffd166;
+  --color-coral: #ff7a85;
+  --color-grape: #a38bff;
+  --color-bubblegum: #ff9bd2;
+  --color-senja-bg: #1f1a33;
+
+  --font-heading: 'Fredoka Variable', ui-rounded, 'Nunito Variable', system-ui, sans-serif;
+  --font-body: 'Nunito Variable', ui-rounded, system-ui, sans-serif;
+
+  --radius-card: 24px;
+}
+
+/* Colors that flip between the pagi (light) and senja (dark) themes. Text on colored
+   fills stays --color-ink in both themes. */
+:root {
+  --page: var(--color-cream);
+  --fg: var(--color-ink);
+  --muted-fg: #6b5f85;
+  --card: #ffffff;
+  --line: var(--color-ink);
+}
+
+[data-theme='senja'] {
+  --page: var(--color-senja-bg);
+  --fg: #f3eeff;
+  --muted-fg: #bdb1dc;
+  --card: #2a2347;
+  --line: #f3eeff;
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted-fg);
+  --color-card: var(--card);
+  --color-line: var(--line);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-body);
+    background: var(--color-page);
+    color: var(--color-fg);
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    min-height: 100dvh;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    font-weight: 600;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-line);
+    outline-offset: 3px;
+  }
+}
+
+/* "Sticker" look: thick outline plus a hard offset shadow. */
+@utility sticker {
+  border: 2px solid var(--color-line);
+  box-shadow: 4px 4px 0 0 var(--color-line);
+}
+
+/* Slow floating background blobs and tiny cells. Only transform animates. */
+@keyframes drift-a {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(48px, -36px, 0) scale(1.1);
+  }
+}
+@keyframes drift-b {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-56px, 40px, 0) scale(0.92);
+  }
+}
+
+@utility drift-a {
+  animation: drift-a 26s ease-in-out infinite;
+}
+@utility drift-b {
+  animation: drift-b 32s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drift-a,
+  .drift-b {
+    animation: none;
+  }
+}
+html[data-reduce-motion='true'] .drift-a,
+html[data-reduce-motion='true'] .drift-b {
+  animation: none;
+}
