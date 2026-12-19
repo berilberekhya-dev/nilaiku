@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Route } from '@playwright/test';
+import { outboxCount } from './helpers';
 
 // Runs against a second copy of the app that has Supabase settings, with every Supabase request
 // answered here. It checks the screens and what the app sends; the real database is checked
@@ -7,6 +8,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 
 const API = 'http://localhost:54321';
 const USER = { id: '44444444-4444-4444-8444-444444444444', email: 'tes@example.com' };
+const OTHER = { id: '55555555-5555-4555-8555-555555555555', email: 'lain@example.com' };
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': '*',
@@ -15,13 +17,15 @@ const CORS = {
 
 interface Backend {
   failWrites: boolean;
+  /** What a renewal of the login does: fine is not needed here, only the two ways it can fail. */
+  refresh: 'unreachable' | 'revoked' | null;
   posts: { table: string; rows: Record<string, unknown>[] }[];
   otps: string[];
   rpcs: string[];
 }
 
 async function mockBackend(page: Page): Promise<Backend> {
-  const backend: Backend = { failWrites: false, posts: [], otps: [], rpcs: [] };
+  const backend: Backend = { failWrites: false, refresh: null, posts: [], otps: [], rpcs: [] };
   const json = (route: Route, status: number, body: unknown) =>
     route.fulfill({
       status,
@@ -32,6 +36,13 @@ async function mockBackend(page: Page): Promise<Backend> {
     const req = route.request();
     const { pathname } = new URL(req.url());
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+    if (pathname === '/auth/v1/token') {
+      if (backend.refresh === 'unreachable') return route.abort('internetdisconnected');
+      return json(route, 400, {
+        error: 'invalid_grant',
+        error_description: 'Invalid Refresh Token: Already Used',
+      });
+    }
     if (pathname === '/auth/v1/otp') {
       backend.otps.push(req.postDataJSON().email);
       return json(route, 200, {});
@@ -72,6 +83,33 @@ function signIn(page: Page) {
   return page.addInitScript(
     (s) => localStorage.setItem('sb-localhost-auth-token', JSON.stringify(s)),
     session,
+  );
+}
+
+/** Puts a login into this browser's storage right now (the page must already be on the app's address). */
+function storeSession(page: Page, expiresInSeconds: number, user = USER) {
+  return page.evaluate(
+    ([seconds, u]) => {
+      const expires = Math.floor(Date.now() / 1000) + (seconds as number);
+      localStorage.setItem(
+        'sb-localhost-auth-token',
+        JSON.stringify({
+          access_token: 'a.b.c',
+          refresh_token: 'refresh',
+          token_type: 'bearer',
+          expires_in: 3600,
+          expires_at: expires,
+          user: {
+            ...(u as object),
+            aud: 'authenticated',
+            app_metadata: {},
+            user_metadata: {},
+            created_at: '2026-01-01T00:00:00Z',
+          },
+        }),
+      );
+    },
+    [expiresInSeconds, user] as const,
   );
 }
 
@@ -293,6 +331,127 @@ test('"Simpan ke akun" moves the guest data to the account and uploads it', asyn
   await expect
     .poll(() =>
       backend.posts.some((p) => p.table === 'semesters' && p.rows[0]!.user_id === USER.id),
+    )
+    .toBe(true);
+});
+
+// ---- reopening the app while signed in ----
+
+test('signed in and onboarded: reloading a page keeps you on it, without waiting for the server', async ({
+  page,
+}) => {
+  await mockBackend(page);
+  await page.goto('/masuk');
+  await storeSession(page, 86400);
+  await page.goto('/');
+  await finishOnboarding(page);
+  await page.goto('/nilai');
+  await expect(page.getByRole('heading', { level: 1, name: 'Nilai' })).toBeVisible();
+
+  // a slow connection: every answer from the server takes 4 seconds
+  await page.route(`${API}/**`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+    await route.fallback();
+  });
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: 'Nilai' })).toBeVisible({
+    timeout: 2500,
+  });
+  await expect(page).toHaveURL((u) => u.pathname === '/nilai');
+});
+
+test('the login could not be renewed because the connection is down: the app still opens with her data', async ({
+  page,
+}) => {
+  const backend = await mockBackend(page);
+  await page.goto('/masuk');
+  await storeSession(page, 86400);
+  await page.goto('/');
+  await finishOnboarding(page);
+  await page.evaluate(async () => {
+    const api = (window as unknown as { nilaiku: { createSemester(i: object): Promise<unknown> } })
+      .nilaiku;
+    await api.createSemester({ name: 'Semester Offline' });
+  });
+
+  // an hour later, no internet: the saved login has expired and cannot be renewed
+  backend.refresh = 'unreachable';
+  await storeSession(page, -3600);
+  await page.goto('/nilai');
+  await expect(page.getByRole('link', { name: /Semester Offline/ })).toBeVisible();
+  await expect(page).toHaveURL((u) => u.pathname === '/nilai');
+});
+
+// ---- a login that ends on its own (revoked on another device, account deleted) ----
+
+/** The rows of a table on this device, counted through the app's own database handle. */
+const countRows = async (page: Page, table: 'semesters' | 'profiles') => {
+  await page.waitForFunction(() => 'nilaiku' in window);
+  return page.evaluate(
+    (name) =>
+      (
+        window as unknown as { nilaiku: { db: Record<string, { count(): Promise<number> }> } }
+      ).nilaiku.db[name]!.count(),
+    table,
+  );
+};
+
+async function signedInAndOnboarded(page: Page) {
+  const backend = await mockBackend(page);
+  await page.goto('/masuk');
+  await storeSession(page, 86400);
+  await page.goto('/');
+  await finishOnboarding(page);
+  return backend;
+}
+
+test('a login revoked elsewhere, with everything uploaded: this device is cleared like after a sign-out', async ({
+  page,
+}) => {
+  const backend = await signedInAndOnboarded(page);
+  await expect.poll(() => outboxCount(page)).toBe(0); // the profile is on the server
+
+  backend.refresh = 'revoked';
+  await storeSession(page, -3600);
+  await page.goto('/nilai');
+  await expect(page).toHaveURL((u) => u.pathname === '/masuk');
+  await expect.poll(() => countRows(page, 'profiles')).toBe(0);
+});
+
+test('a login revoked elsewhere, with changes not uploaded yet: they stay, and the next sign-in asks about them', async ({
+  page,
+}) => {
+  const backend = await signedInAndOnboarded(page);
+  await expect.poll(() => outboxCount(page)).toBe(0);
+
+  backend.failWrites = true;
+  await page.evaluate(async () => {
+    const api = (window as unknown as { nilaiku: { createSemester(i: object): Promise<unknown> } })
+      .nilaiku;
+    await api.createSemester({ name: 'Belum terkirim' });
+  });
+  backend.refresh = 'revoked';
+  await storeSession(page, -3600);
+  await page.goto('/nilai');
+  await expect(page).toHaveURL((u) => u.pathname === '/masuk');
+  expect(await countRows(page, 'semesters')).toBe(1); // nothing was thrown away
+
+  // someone signs in on this device: the leftover change is offered to them, not lost
+  backend.failWrites = false;
+  backend.refresh = null;
+  await storeSession(page, 86400, OTHER);
+  await page.goto('/');
+  const dialog = page.getByRole('dialog', { name: 'Simpan data contoh ke akunmu?' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Simpan ke akun' }).click();
+  await expect
+    .poll(() =>
+      backend.posts.some(
+        (p) =>
+          p.table === 'semesters' &&
+          p.rows[0]!.user_id === OTHER.id &&
+          p.rows[0]!.name === 'Belum terkirim',
+      ),
     )
     .toBe(true);
 });

@@ -3,7 +3,7 @@ import { PRESET_ITB } from '@/lib/grading';
 import { FakeServer } from '@/sync/__tests__/fakeServer';
 import { push } from '@/sync/push';
 import { db } from '../db';
-import { adoptGuestData, clearLocalData, hasGuestData } from '../guest';
+import { adoptGuestData, clearLocalData, hasGuestData, hasLeftoverData } from '../guest';
 import { setUserId } from '../identity';
 import { addItems, completeOnboarding, createCourse, createSemester, getProfile } from '../repo';
 
@@ -125,5 +125,45 @@ describe('clearLocalData', () => {
     await createSemester({ name: 'Antri' });
     await clearLocalData();
     for (const t of db.tables) expect(await t.count(), t.name).toBe(0);
+  });
+});
+
+describe('data left on the device by a login that ended on its own', () => {
+  const A = '11111111-1111-4111-8111-111111111111';
+  const B = '22222222-2222-4222-8222-222222222222';
+
+  /** Account A with changes that were never uploaded, then A's login ends and B signs in. */
+  async function leftoverOfA() {
+    setUserId(A);
+    await completeOnboarding({ nickname: 'Punya A', university: 'ITB' });
+    await createSemester({ name: 'Semester A' });
+    setUserId(B);
+  }
+
+  it('is noticed for anyone who signs in, but not their own rows', async () => {
+    await leftoverOfA();
+    expect(await hasLeftoverData(B)).toBe(true);
+    expect(await hasLeftoverData(A)).toBe(false);
+    expect(await hasGuestData()).toBe(false); // it is not guest data, so the guest check stays as it was
+  });
+
+  it('is moved to the new account when she says yes, and queued for upload under it', async () => {
+    await leftoverOfA();
+    await db.outbox.clear();
+    await adoptGuestData(B, { keepData: true });
+    expect((await db.semesters.toArray()).map((s) => [s.name, s.userId])).toEqual([
+      ['Semester A', B],
+    ]);
+    const queued = await db.outbox.toArray();
+    expect(queued.some((o) => o.table === 'semesters')).toBe(true);
+    expect(await db.profiles.get(A)).toBeUndefined();
+    expect(await db.profiles.get(B)).toMatchObject({ nickname: 'Punya A', onboarded: true });
+  });
+
+  it('is thrown away when she says no', async () => {
+    await leftoverOfA();
+    await adoptGuestData(B, { keepData: false });
+    expect(await db.semesters.count()).toBe(0);
+    expect(await db.profiles.get(A)).toBeUndefined();
   });
 });

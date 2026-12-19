@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useMemo } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import {
   DEFAULT_SETTINGS,
   type CourseTree,
@@ -8,7 +8,7 @@ import {
 } from '@/lib/grading';
 import { assemble } from './assemble';
 import { db } from './db';
-import { getProfile } from './repo';
+import { getUserId, subscribeUserId } from './identity';
 import type { Profile } from './types';
 
 /** Every live semester with its courses, components and items. undefined while loading. */
@@ -47,9 +47,13 @@ export function useCourseTree(
   }, [trees, courseId]);
 }
 
+/** Who is signed in (or 'guest'); screens that depend on it re-read when it changes. */
+export const useUserId = (): string => useSyncExternalStore(subscribeUserId, getUserId);
+
 /** undefined while loading, null before onboarding created one. */
 export function useProfile(): Profile | null | undefined {
-  return useLiveQuery(async () => (await getProfile()) ?? null, []);
+  const userId = useUserId();
+  return useLiveQuery(async () => (await db.profiles.get(userId)) ?? null, [userId]);
 }
 
 /** The numbers the grading engine needs, from the profile or the defaults. */
