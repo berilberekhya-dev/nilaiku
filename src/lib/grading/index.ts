@@ -8,3 +8,4 @@ export * from './suggest';
 export * from './insights';
 export * from './simulate';
 export * from './gpa';
+export * from './ipsPlan';

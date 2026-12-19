@@ -20,6 +20,7 @@ import { formatGpa } from '@/lib/numbers';
 import { CourseGrid } from './CourseGrid';
 import { CourseDialog } from './CourseDialog';
 import { GpaStat } from './GpaStat';
+import { IpsPlanCard } from './IpsPlanCard';
 import { IpsTable } from './IpsTable';
 
 export function SemesterDetailPage() {
@@ -125,6 +126,10 @@ export function SemesterDetailPage() {
           </div>
         )}
       </Card>
+
+      {semester.targetIps != null && semester.courses.length > 0 && (
+        <IpsPlanCard semester={semester} target={semester.targetIps} settings={settings} />
+      )}
 
       {semester.courses.length === 0 ? (
         <EmptyState title={t.courses.emptyTitle} body={t.courses.emptyBody} />

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { seedProfile } from './helpers';
+import { loadSample, seedProfile } from './helpers';
 
 /** The plan's TC9/TC9b data: semester 1 (38 points, 12 SKS) and semester 2 (60 points, 18 SKS). */
 async function seedTc9(page: import('@playwright/test').Page) {
@@ -96,4 +96,40 @@ test('marking a course as a retake in its edit dialog replaces the old attempt i
   await page.getByRole('button', { name: 'Simpan' }).click();
   await page.goto('/nilai');
   await expect(page.getByRole('group', { name: 'IPK aktual' })).toContainText('3,38');
+});
+
+test('the Target IPS helper lists the cheapest upgrade and can make it the course target', async ({
+  page,
+}) => {
+  await seedProfile(page);
+  await loadSample(page);
+  await page.goto('/nilai');
+  await page.getByRole('link', { name: /Contoh: Semester 1/ }).click();
+  await page.getByLabel('Target IPS').fill('4');
+  await page.getByLabel('Target IPS').press('Enter');
+
+  const card = page.getByRole('region', { name: 'Jalan menuju IPS 4,00' });
+  await expect(card.getByRole('link', { name: 'Kimia Dasar' })).toBeVisible();
+  await expect(card.getByText('AB → A')).toBeVisible();
+  await expect(card.getByText('rata-rata minimal 81 di sisa penilaian')).toBeVisible();
+  await expect(card.getByText('Kalau semuanya berhasil, IPS-mu jadi 4,00.')).toBeVisible();
+
+  await card.getByRole('button', { name: 'Jadikan target: Kimia Dasar A' }).click();
+  await expect(
+    card.getByRole('button', { name: 'Sudah jadi target: Kimia Dasar A' }),
+  ).toBeDisabled();
+  await card.getByRole('link', { name: 'Kimia Dasar' }).click();
+  await expect(page.getByRole('radio', { name: /^A / })).toBeChecked();
+});
+
+test('the Target IPS helper says so when the projection already reaches the target', async ({
+  page,
+}) => {
+  await seedProfile(page);
+  await loadSample(page);
+  await page.goto('/nilai');
+  await page.getByRole('link', { name: /Contoh: Semester 1/ }).click();
+  await page.getByLabel('Target IPS').fill('3,5');
+  await page.getByLabel('Target IPS').press('Enter');
+  await expect(page.getByText('IPS proyeksimu sudah 3,50. Target tercapai')).toBeVisible();
 });

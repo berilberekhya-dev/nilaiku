@@ -36,7 +36,7 @@ export function courseGrade(
 }
 
 /** The latest attempt counts: a course is dropped when another course in the list retakes it. */
-const withoutRetaken = (courses: CourseTree[]) => {
+export const withoutRetaken = (courses: CourseTree[]) => {
   const retaken = new Set(courses.map((c) => c.isRetakeOf).filter(Boolean));
   return courses.filter((c) => !retaken.has(c.id));
 };
