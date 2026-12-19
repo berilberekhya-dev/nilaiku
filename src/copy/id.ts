@@ -182,7 +182,7 @@ export const t = {
     },
     weightLabel: 'Bobot (%)',
     average: (n: string) => `Rata-rata ${n}`,
-    noItems: 'Belum ada item. Tambah dulu ya!',
+    noItems: 'Belum ada item. Tambah dulu ya! Sampai itu, bobotnya dihitung dari rata-ratamu.',
     addItem: '+ Item',
     quickFill: 'Isi cepat',
     quickFillTitle: 'Isi cepat',

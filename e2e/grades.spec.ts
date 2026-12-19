@@ -109,3 +109,64 @@ test('deleting a course can be undone', async ({ page }) => {
   await page.getByRole('button', { name: 'Urungkan' }).click();
   await expect(page.getByRole('link', { name: /Biologi Sel/ })).toBeVisible();
 });
+
+test('a new course keeps running after the first score, even though other components have no items yet', async ({
+  page,
+}) => {
+  await seedProfile(page);
+  await page.goto('/nilai');
+  await page.waitForFunction(() => 'nilaiku' in window);
+  await page.evaluate(async () => {
+    const api = (window as unknown as { nilaiku: typeof import('../src/dev').nilaiku }).nilaiku;
+    const semester = await api.createSemester({ name: 'Semester 1' });
+    const course = await api.createCourse({
+      semesterId: semester.id,
+      name: 'Biologi Sel',
+      sks: 3,
+      color: 'sky',
+      emoji: '🧬',
+      template: 'standar',
+    });
+    const kuis = (await api.db.components.where('courseId').equals(course.id).sortBy('order'))[0]!;
+    const [first] = await api.addItems(kuis.id, 1);
+    await api.setScore(first!.id, 85);
+  });
+  await page.goto('/nilai');
+  await page
+    .getByRole('link', { name: /Contoh|Semester 1/ })
+    .first()
+    .click();
+  await page.getByRole('link', { name: /Biologi Sel/ }).click();
+
+  const box = page.getByRole('region', { name: 'Ringkasan & target' });
+  // one quiz of 85 at that pace is an A, and 80% of the grade is still open
+  await expect(box.getByRole('img', { name: /85.*huruf A/ })).toBeVisible();
+  await expect(box.getByRole('group', { name: 'Poin aman' })).toContainText('17');
+  await expect(box.getByRole('group', { name: 'Nilai maksimal' })).toContainText('97');
+  // not "complete": no "Selesai" chip and no final-grade sentence
+  await expect(box.getByText('Selesai', { exact: true })).toHaveCount(0);
+  await expect(box.getByText(/^Rekomendasi:/)).toBeVisible();
+});
+
+test('on Beranda the ring of a course with nothing entered stays empty', async ({ page }) => {
+  await seedProfile(page);
+  await page.goto('/nilai');
+  await page.waitForFunction(() => 'nilaiku' in window);
+  await page.evaluate(async () => {
+    const api = (window as unknown as { nilaiku: typeof import('../src/dev').nilaiku }).nilaiku;
+    const semester = await api.createSemester({ name: 'Semester 1' });
+    await api.createCourse({
+      semesterId: semester.id,
+      name: 'Belum diisi',
+      sks: 2,
+      color: 'coral',
+      emoji: '📚',
+      template: 'standar',
+    });
+  });
+  await page.goto('/');
+  const ring = page
+    .getByRole('link', { name: /Belum diisi/ })
+    .locator('svg circle[stroke-dasharray]');
+  await expect(ring.first()).toHaveCSS('opacity', '0');
+});

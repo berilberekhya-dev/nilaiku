@@ -33,7 +33,11 @@ export function CourseStrip({
                     {c.emoji}
                   </span>
                   <span className="line-clamp-1 font-heading text-lg">{c.name}</span>
-                  <SpringRing value={summary.projected} color={c.color as ColorKey} size={84}>
+                  <SpringRing
+                    value={summary.status === 'empty' ? 0 : summary.projected}
+                    color={c.color as ColorKey}
+                    size={84}
+                  >
                     <span className="font-heading text-2xl">
                       {summary.status === 'empty' ? '–' : summary.projectedLetter}
                     </span>

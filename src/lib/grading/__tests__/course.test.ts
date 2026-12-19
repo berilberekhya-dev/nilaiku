@@ -194,6 +194,7 @@ describe('courseSummary', () => {
     const s = courseSummary(course({ components: [comp('Kuis', 'kuis', 100, [])] }));
     expect(s.status).toBe('empty');
     expect(s.avg).toBeNull();
-    expect(s.isEstimate).toBe(false);
+    // the weight is still there to be earned, so the projection is the default-pace estimate
+    expect(s.isEstimate).toBe(true);
   });
 });

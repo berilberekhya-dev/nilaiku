@@ -35,6 +35,8 @@ export interface Weighed {
   components: WeighedComponent[];
   /** Sum of the component weights; not 100 means the UI shows a warning. */
   total: number;
+  /** What every component weight is multiplied by so the course totals 100. */
+  factor: number;
 }
 
 function weighComponent(c: ComponentTree, factor: number): WeighedComponent {
@@ -79,7 +81,7 @@ export function weigh(course: CourseTree): Weighed {
   const total = weightTotal(course.components);
   // Components that do not add up to 100 are scaled so the course still totals 100.
   const factor = total > 0 ? 100 / total : 0;
-  return { total, components: course.components.map((c) => weighComponent(c, factor)) };
+  return { total, factor, components: course.components.map((c) => weighComponent(c, factor)) };
 }
 
 /** Effective weight of every item, in percent of the course. */

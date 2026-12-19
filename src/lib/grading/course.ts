@@ -1,6 +1,12 @@
 import type { ID, Item } from '@/db/types';
 import { toLetter } from './scale';
-import { DEFAULT_SETTINGS, EPS, type CourseTree, type GradingSettings } from './types';
+import {
+  DEFAULT_SETTINGS,
+  EPS,
+  type ComponentTree,
+  type CourseTree,
+  type GradingSettings,
+} from './types';
 import { weigh } from './weights';
 
 export interface ComponentStat {
@@ -52,6 +58,22 @@ export interface CourseAnalysis {
   remaining: RemainingItem[];
 }
 
+/**
+ * A weighted component without items is not "nothing": it still decides part of the grade, it
+ * just has not been entered yet. It counts as one open item named like the component.
+ */
+const placeholderFor = (c: ComponentTree): Item => ({
+  id: `placeholder:${c.id}`,
+  componentId: c.id,
+  name: c.name,
+  maxScore: 100,
+  score: null,
+  order: 0,
+  userId: c.userId,
+  updatedAt: c.updatedAt,
+  deletedAt: null,
+});
+
 /** Summary plus the ungraded items with their paces; target and suggestion math build on this. */
 export function analyze(
   course: CourseTree,
@@ -82,6 +104,11 @@ export function analyze(
         shareSum += wi.share;
         shareScore += wi.share * wi.p;
       }
+    }
+    const heldBack = wc.component.weight * weighed.factor;
+    if (wc.items.length === 0 && heldBack > EPS) {
+      cRemaining += heldBack;
+      open.push({ item: placeholderFor(wc.component), componentId: wc.component.id, w: heldBack });
     }
     components.push({
       componentId: wc.component.id,
