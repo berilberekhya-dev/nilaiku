@@ -92,7 +92,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return (
     <AuthContext.Provider value={auth}>
       {children}
-      <GuestUpgradeDialog open={askAboutGuestData} onChoose={(keep) => void choose(keep)} />
+      <GuestUpgradeDialog
+        open={askAboutGuestData}
+        onKeep={() => void choose(true)}
+        onDiscard={() => void choose(false)}
+        onLater={() => setAsk(false)}
+      />
     </AuthContext.Provider>
   );
 }

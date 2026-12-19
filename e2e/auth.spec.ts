@@ -219,3 +219,80 @@ test('the Google button hands over to Google through Supabase', async ({ page })
   expect(url.searchParams.get('provider')).toBe('google');
   expect(url.searchParams.get('redirect_to')).toBe('http://localhost:5174/');
 });
+
+// ---- what happens to the data she entered as a guest when she signs in ----
+
+async function guestWithSample(page: Page) {
+  await page.goto('/masuk');
+  await page.getByRole('button', { name: 'Coba dulu tanpa akun' }).click();
+  await page.getByLabel('Namamu').fill('Tes');
+  await page.getByRole('button', { name: 'Lanjut' }).click();
+  await page.getByRole('button', { name: 'Lewati' }).click();
+  await page.getByRole('button', { name: 'Pakai contoh' }).click();
+  await page.getByRole('button', { name: 'Ke Beranda' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Selamat');
+}
+
+/** How many live semesters still belong to the guest on this device. */
+const guestSemesters = (page: Page) =>
+  page.evaluate(async () => {
+    const api = (
+      window as unknown as {
+        nilaiku: {
+          db: { semesters: { toArray(): Promise<{ userId: string; deletedAt: unknown }[]> } };
+        };
+      }
+    ).nilaiku;
+    return (await api.db.semesters.toArray()).filter((r) => r.userId === 'guest' && !r.deletedAt)
+      .length;
+  });
+
+async function signInOverGuestData(page: Page) {
+  const backend = await mockBackend(page);
+  await guestWithSample(page);
+  await signIn(page);
+  await page.reload();
+  const dialog = page.getByRole('dialog', { name: 'Simpan data contoh ke akunmu?' });
+  await expect(dialog).toBeVisible();
+  return { backend, dialog };
+}
+
+test('closing the "save your data?" question does not delete anything, it asks again next time', async ({
+  page,
+}) => {
+  const { dialog } = await signInOverGuestData(page);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  expect(await guestSemesters(page)).toBe(1);
+
+  await page.reload();
+  await expect(dialog).toBeVisible(); // still undecided
+  expect(await guestSemesters(page)).toBe(1);
+});
+
+test('throwing the guest data away needs a second, clear yes', async ({ page }) => {
+  const { dialog } = await signInOverGuestData(page);
+  await dialog.getByRole('button', { name: 'Tidak usah' }).click();
+  await expect(dialog.getByText('Yakin dibuang?')).toBeVisible();
+  expect(await guestSemesters(page)).toBe(1); // nothing is gone yet
+
+  await dialog.getByRole('button', { name: 'Kembali' }).click();
+  await expect(dialog.getByRole('button', { name: 'Simpan ke akun' })).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Tidak usah' }).click();
+  await dialog.getByRole('button', { name: 'Ya, buang' }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => guestSemesters(page)).toBe(0);
+});
+
+test('"Simpan ke akun" moves the guest data to the account and uploads it', async ({ page }) => {
+  const { backend, dialog } = await signInOverGuestData(page);
+  await dialog.getByRole('button', { name: 'Simpan ke akun' }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => guestSemesters(page)).toBe(0);
+  await expect
+    .poll(() =>
+      backend.posts.some((p) => p.table === 'semesters' && p.rows[0]!.user_id === USER.id),
+    )
+    .toBe(true);
+});

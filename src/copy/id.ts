@@ -393,6 +393,8 @@ export const t = {
       'Data yang kamu isi sebelum masuk bisa disimpan ke akunmu, supaya muncul juga di HP dan laptop.',
     upgradeYes: 'Simpan ke akun',
     upgradeNo: 'Tidak usah',
+    upgradeSure: 'Yakin dibuang? Data tanpa akun ini tidak bisa dikembalikan.',
+    upgradeDiscard: 'Ya, buang',
   },
   sync: {
     synced: 'Tersinkron ✓',
