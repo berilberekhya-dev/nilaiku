@@ -95,13 +95,17 @@ export function Selly({
         </g>
       )}
       {sleepy && (
-        <g fill={INK} fontFamily="var(--font-heading)" fontWeight="700">
-          <text x="76" y="26" fontSize="14">
-            z
-          </text>
-          <text x="84" y="14" fontSize="10">
-            z
-          </text>
+        // drawn as lines, not text: letters inside the button would count as its visible label
+        <g
+          aria-hidden="true"
+          fill="none"
+          stroke="var(--fg)"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M75 17h8l-8 9h8" />
+          <path d="M85 6h6l-6 6h6" />
         </g>
       )}
     </svg>

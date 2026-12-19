@@ -77,7 +77,6 @@ export function PlayRoomPage() {
             <button
               type="button"
               onClick={() => setOpen(id)}
-              aria-label={t.play.open(t.play.toys[id].name)}
               className="sticker grid h-full w-full justify-items-start gap-1 rounded-card bg-card p-5 text-left transition-transform hover:-translate-y-0.5"
             >
               <span className="grid size-12 place-items-center text-4xl leading-none" aria-hidden>

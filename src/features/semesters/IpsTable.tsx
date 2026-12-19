@@ -20,7 +20,13 @@ export function IpsTable({
 }) {
   const head = t.gpa.table;
   return (
-    <Card className="grid gap-3 overflow-x-auto">
+    // focusable so the keyboard can scroll the table sideways on a narrow screen
+    <Card
+      className="grid gap-3 overflow-x-auto"
+      role="region"
+      aria-label={head.heading}
+      tabIndex={0}
+    >
       <h2 className="font-heading text-xl">{head.heading}</h2>
       <table className="w-full min-w-[28rem] text-left">
         <thead className="text-sm text-muted">

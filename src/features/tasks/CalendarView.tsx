@@ -82,11 +82,16 @@ function Day({
       className={cx(
         'grid min-h-24 content-start gap-1 rounded-xl border-2 p-1.5',
         today ? 'border-line bg-sunshine/30' : 'border-line/25 bg-card',
-        !inMonth && 'opacity-50',
+        !inMonth && 'border-dashed bg-page',
         isOver && 'bg-grape/30',
       )}
     >
-      <span className="flex items-center justify-between text-sm font-bold">
+      <span
+        className={cx(
+          'flex items-center justify-between text-sm font-bold',
+          !inMonth && 'text-muted',
+        )}
+      >
         {format(date, 'd')}
         <button
           type="button"

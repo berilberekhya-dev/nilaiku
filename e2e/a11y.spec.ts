@@ -1,0 +1,162 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import type { Nilaiku } from '../src/dev';
+import { loadSample, seedProfile } from './helpers';
+
+type Api = { nilaiku: Nilaiku };
+
+/** Waits until the fades are done (axe reads colors, and a half faded text looks low in contrast). */
+const settle = (page: Page) =>
+  page.waitForFunction(
+    () =>
+      document
+        .getAnimations()
+        .every(
+          (a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity,
+        ) &&
+      // Motion fades with inline styles
+      [...document.querySelectorAll<HTMLElement>('#root [style*="opacity"]')].every(
+        (el) => getComputedStyle(el).opacity === '1',
+      ),
+  );
+
+/** Serious and critical problems on the page right now, as short readable lines. */
+async function problems(page: Page): Promise<string[]> {
+  const result = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  return result.violations
+    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+    .map(
+      (v) =>
+        `${v.id} (${v.impact}) x${v.nodes.length}: ${v.nodes
+          .slice(0, 3)
+          .map((n) => n.target.join(' '))
+          .join(' | ')}`,
+    );
+}
+
+const THEMES = ['pagi', 'senja'] as const;
+
+for (const theme of THEMES) {
+  test.describe(`axe, theme ${theme}`, () => {
+    test.beforeEach(async ({ page }) => {
+      // movement off, so nothing is caught half faded in; the theme is her device setting
+      await page.addInitScript((theme) => {
+        const raw = JSON.parse(localStorage.getItem('nilaiku-ui') ?? '{"state":{},"version":0}');
+        raw.state.theme = theme;
+        raw.state.reduceMotion = 'on';
+        localStorage.setItem('nilaiku-ui', JSON.stringify(raw));
+      }, theme);
+      await seedProfile(page);
+      await loadSample(page);
+      await page.evaluate(async () => {
+        const api = (window as unknown as Api).nilaiku;
+        await api.createTask({
+          title: 'Laporan praktikum',
+          priority: 'tinggi',
+          dueDate: '2099-01-01',
+        });
+      });
+    });
+
+    test('every page has no serious or critical accessibility problems', async ({ page }) => {
+      const ids = await page.evaluate(async () => {
+        const api = (window as unknown as Api).nilaiku;
+        const course = (await api.db.courses.toArray())[0]!;
+        return { s: course.semesterId, c: course.id };
+      });
+      const paths = [
+        '/',
+        '/nilai',
+        `/nilai/${ids.s}`,
+        `/nilai/${ids.s}/${ids.c}`,
+        '/tugas',
+        '/santai',
+        '/pengaturan',
+        '/privasi',
+        '/halaman-yang-tidak-ada',
+      ];
+      const found: Record<string, string[]> = {};
+      for (const path of paths) {
+        await page.goto(path);
+        await page.waitForLoadState('networkidle');
+        await settle(page);
+        const list = await problems(page);
+        if (list.length) found[path] = list;
+      }
+      expect(found).toEqual({});
+    });
+
+    test('the task views and the open dialogs have none either', async ({ page }) => {
+      const found: Record<string, string[]> = {};
+      const check = async (where: string) => {
+        await settle(page);
+        const list = await problems(page);
+        if (list.length) found[where] = list;
+      };
+
+      await page.goto('/tugas');
+      for (const view of ['Papan', 'Daftar', 'Kalender']) {
+        await page.getByRole('tab', { name: view }).click();
+        await check(`tugas ${view}`);
+      }
+
+      await page.getByRole('tab', { name: 'Papan' }).click();
+      await page
+        .getByRole('button', { name: /Laporan praktikum/ })
+        .last()
+        .click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await check('task panel');
+      await page.keyboard.press('Escape');
+
+      const course = await page.evaluate(async () => {
+        const api = (window as unknown as Api).nilaiku;
+        const c = (await api.db.courses.toArray())[0]!;
+        return `/nilai/${c.semesterId}/${c.id}`;
+      });
+      await page.goto(course);
+      await page.getByRole('button', { name: 'Batas nilai' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await check('batas nilai');
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Ubah', exact: true }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await check('ubah mata kuliah');
+      await page.keyboard.press('Escape');
+
+      await page.goto('/pengaturan');
+      await page.getByLabel('File cadangan').setInputFiles({
+        name: 'x.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from('halo'),
+      });
+      await check('import error card');
+
+      await page.goto('/santai');
+      await page.getByRole('button', { name: /Bubble wrap/ }).click();
+      await check('bubble wrap');
+      expect(found).toEqual({});
+    });
+  });
+}
+
+test('the onboarding steps have no serious or critical problems', async ({ page }) => {
+  await page.goto('/mulai');
+  const found: Record<string, string[]> = {};
+  const check = async (where: string) => {
+    await settle(page);
+    const list = await problems(page);
+    if (list.length) found[where] = list;
+  };
+  await check('nama');
+  await page.getByLabel('Namamu').fill('Tes');
+  await page.getByRole('button', { name: 'Lanjut' }).click();
+  await check('kampus');
+  await page.getByRole('button', { name: 'Lewati' }).click();
+  await check('contoh');
+  await page.getByRole('button', { name: 'Mulai kosong' }).click();
+  await check('siap');
+  expect(found).toEqual({});
+});

@@ -54,6 +54,6 @@ test('after one visit the app opens offline, with the data she entered', async (
   await page.getByRole('link', { name: 'Nilai', exact: true }).first().click();
   await expect(page.getByRole('link', { name: /Contoh: Semester 1/ })).toBeVisible();
   await page.goto('/santai');
-  await page.getByRole('button', { name: 'Buka Cawan petri' }).click();
+  await page.getByRole('button', { name: /Cawan petri/ }).click();
   await expect(page.locator('canvas').first()).toBeVisible();
 });

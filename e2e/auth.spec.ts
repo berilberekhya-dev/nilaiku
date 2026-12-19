@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 // Runs against a second copy of the app that has Supabase settings, with every Supabase request
@@ -182,4 +183,25 @@ test('deleting the account needs the word HAPUS and ends back at the sign-in pag
   await confirm.click();
   await expect(page).toHaveURL((u) => u.pathname === '/masuk');
   expect(backend.rpcs).toEqual(['delete_my_account']);
+});
+
+test('the sign-in page has no serious or critical accessibility problems', async ({ page }) => {
+  await mockBackend(page);
+  await page.goto('/masuk');
+  await expect(page.getByRole('button', { name: 'Masuk dengan email' })).toBeVisible();
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity,
+      ),
+  );
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(
+    violations
+      .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+      .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`),
+  ).toEqual([]);
 });

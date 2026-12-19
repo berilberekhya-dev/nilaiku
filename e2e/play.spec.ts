@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 
 const openToy = async (page: import('@playwright/test').Page, name: string) => {
   await page.goto('/santai');
-  await page.getByRole('button', { name: `Buka ${name}` }).click();
+  await page.getByRole('button', { name: new RegExp(name) }).click();
 };
 
 test('bubble wrap counts the pops, refills, and the room remembers the total', async ({ page }) => {
@@ -26,7 +26,7 @@ test('the petri dish only loads its physics library when it is opened', async ({
   page.on('request', (r) => requested.push(r.url()));
   await page.goto('/santai');
   expect(requested.some((u) => /matter/i.test(u))).toBe(false);
-  await page.getByRole('button', { name: 'Buka Cawan petri' }).click();
+  await page.getByRole('button', { name: /Cawan petri/ }).click();
   await expect.poll(() => requested.some((u) => /matter/i.test(u))).toBe(true);
   await expect(page.locator('canvas').first()).toBeVisible();
   await page.getByRole('button', { name: 'Jatuhkan sel' }).click();
