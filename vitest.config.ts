@@ -7,6 +7,12 @@ export default mergeConfig(
     test: {
       include: ['src/**/*.test.{ts,tsx}'],
       environment: 'node',
+      coverage: {
+        provider: 'v8',
+        include: ['src/lib/grading/**/*.ts'],
+        exclude: ['src/lib/grading/__tests__/**', 'src/lib/grading/index.ts'],
+        thresholds: { branches: 95 },
+      },
     },
   }),
 );
