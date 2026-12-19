@@ -1,3 +1,4 @@
+import Dexie from 'dexie';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { assemble } from '@/db/assemble';
 import { db } from '@/db/db';
@@ -10,7 +11,7 @@ import {
   updateSemester,
 } from '@/db/repo';
 import { pull } from '../pull';
-import { push } from '../push';
+import { push, retryRejected } from '../push';
 import { FakeServer } from './fakeServer';
 
 let server: FakeServer;
@@ -98,6 +99,66 @@ describe('push', () => {
   });
 });
 
+describe('push when the database turns a row down', () => {
+  async function twoSemesters() {
+    const good = await createSemester({ name: 'Baik' });
+    const bad = await createSemester({ name: 'Ditolak' });
+    server.rejectIds.add(bad.id);
+    return { good, bad };
+  }
+
+  it('sends everything else and keeps the turned-down row for later, without stopping', async () => {
+    const { good, bad } = await twoSemesters();
+    await expect(push(server.client())).resolves.toBeGreaterThan(0);
+
+    expect(server.rows('semesters').map((r) => r.id)).toEqual([good.id]);
+    const left = await db.outbox.toArray();
+    expect(left.map((e) => e.rowId)).toEqual([bad.id]);
+    expect(left[0]!.rejected).toMatch(/row-level security/);
+
+    // later rounds skip it instead of failing again, and the queue behind it still moves
+    const tries = server.upserts.length;
+    const later = await createSemester({ name: 'Menyusul' });
+    await expect(push(server.client())).resolves.toBe(1);
+    expect(server.rows('semesters').map((r) => r.id)).toContain(later.id);
+    expect(server.upserts.length).toBe(tries + 1);
+  });
+
+  it('still keeps everything when the problem is only the connection', async () => {
+    await twoSemesters();
+    server.rejectIds.clear();
+    server.failWith = 'Failed to fetch';
+    await expect(push(server.client())).rejects.toThrow('Failed to fetch');
+    expect(await db.outbox.count()).toBe(2);
+    expect((await db.outbox.toArray()).some((e) => e.rejected)).toBe(false);
+  });
+
+  it('tries the row again when she edits it, and the old stuck entry goes with it', async () => {
+    const { bad } = await twoSemesters();
+    await push(server.client());
+    server.rejectIds.clear();
+    await updateSemester(bad.id, { name: 'Ditolak, lalu diubah' });
+    await push(server.client());
+    expect(server.rows('semesters').find((r) => r.id === bad.id)!.name).toBe(
+      'Ditolak, lalu diubah',
+    );
+    expect(await db.outbox.count()).toBe(0);
+  });
+
+  it('tries it again on request, once whatever was wrong is fixed', async () => {
+    const { bad } = await twoSemesters();
+    await push(server.client());
+    server.rejectIds.clear();
+    await push(server.client());
+    expect(server.rows('semesters').some((r) => r.id === bad.id)).toBe(false); // still skipped
+
+    await retryRejected();
+    await push(server.client());
+    expect(server.rows('semesters').some((r) => r.id === bad.id)).toBe(true);
+    expect(await db.outbox.count()).toBe(0);
+  });
+});
+
 describe('pull', () => {
   it("brings another device's data over, without queueing it for upload", async () => {
     const { semester, item } = await seedLocal();
@@ -137,6 +198,33 @@ describe('pull', () => {
     expect((await db.semesters.get(semester.id))!.name).toBe('Dari HP, belum terkirim');
     await push(server.client());
     expect(server.rows('semesters')[0]!.name).toBe('Dari HP, belum terkirim'); // last write wins
+  });
+
+  it('keeps an edit she makes while the download is being written', async () => {
+    const { semester } = await seedLocal();
+    await push(server.client());
+    server.seed('semesters', [{ ...(server.rows('semesters')[0] as object), name: 'Dari laptop' }]);
+
+    // she types something in the moment between "is anything waiting?" and "write what came down":
+    // the first time the download looks at the stored row, her edit starts
+    let edit: Promise<void> | undefined;
+    const typing = (row: unknown) => {
+      edit ??= Dexie.ignoreTransaction(() => updateSemester(semester.id, { name: 'Dari HP' }));
+      return row;
+    };
+    db.semesters.hook('reading', typing);
+    try {
+      await pull(server.client());
+      await edit;
+    } finally {
+      db.semesters.hook('reading').unsubscribe(typing);
+    }
+
+    expect((await db.semesters.get(semester.id))!.name).toBe('Dari HP');
+    const queued = await db.outbox.where('table').equals('semesters').toArray();
+    expect(queued.some((e) => e.rowId === semester.id)).toBe(true);
+    await push(server.client());
+    expect(server.rows('semesters')[0]!.name).toBe('Dari HP'); // not the old value from the server
   });
 
   it('brings soft deletes over so the other device hides the rows too', async () => {

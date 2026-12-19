@@ -44,13 +44,57 @@ async function accountWithData() {
   return { semester, course, items, task };
 }
 
-/** Rows without the fields that legitimately differ between accounts and times. */
-const content = (rows: object[]) =>
-  rows
-    .map((r) =>
-      Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'userId' && k !== 'updatedAt')),
-    )
-    .sort((x, y) => String(x.id).localeCompare(String(y.id)));
+/** Everything live, described by names instead of ids, so a copy with other ids compares equal. */
+async function shape() {
+  const [semesters, courses, components, items, tasks] = await Promise.all([
+    live('semesters'),
+    live('courses'),
+    live('components'),
+    live('items'),
+    live('tasks'),
+  ]);
+  const nameOf = (rows: { id: string; name?: string; title?: string }[], id?: string) =>
+    id === undefined ? null : (rows.find((r) => r.id === id)?.name ?? null);
+  const sorted = <T>(rows: T[]) =>
+    rows.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  return {
+    semesters: sorted(
+      semesters.map((r) => ({ name: r.name, targetIps: r.targetIps, order: r.order })),
+    ),
+    courses: sorted(
+      courses.map((r) => ({
+        name: r.name,
+        sks: r.sks,
+        status: r.status,
+        scale: r.scale,
+        semester: nameOf(semesters, r.semesterId),
+      })),
+    ),
+    components: sorted(
+      components.map((r) => ({
+        name: r.name,
+        weight: r.weight,
+        kind: r.kind,
+        course: nameOf(courses, r.courseId),
+      })),
+    ),
+    items: sorted(
+      items.map((r) => ({
+        name: r.name,
+        score: r.score,
+        max: r.maxScore,
+        component: nameOf(components, r.componentId),
+      })),
+    ),
+    tasks: sorted(
+      tasks.map((r) => ({
+        title: r.title,
+        course: nameOf(courses, r.courseId),
+        item: nameOf(items, r.itemId),
+      })),
+    ),
+  };
+}
 
 const live = async (table: 'semesters' | 'courses' | 'components' | 'items' | 'tasks') =>
   (await db.table(table).toArray()).filter((r) => r.deletedAt === null);
@@ -88,13 +132,7 @@ describe('importing into a fresh account (replace)', () => {
   it('restores identical data and makes it the new account’s own', async () => {
     await accountWithData();
     const text = JSON.stringify(await exportBackup());
-    const before = {
-      semesters: content(await live('semesters')),
-      courses: content(await live('courses')),
-      components: content(await live('components')),
-      items: content(await live('items')),
-      tasks: content(await live('tasks')),
-    };
+    const before = await shape();
 
     await wipe(B);
     await completeOnboarding({ nickname: 'Geva baru', university: 'ITB' });
@@ -102,11 +140,10 @@ describe('importing into a fresh account (replace)', () => {
     if (!parsed.ok) throw new Error(parsed.reason);
     await importBackup(parsed.backup, 'replace');
 
+    expect(await shape()).toEqual(before);
     for (const table of ['semesters', 'courses', 'components', 'items', 'tasks'] as const) {
-      const rows = await live(table);
-      expect(content(rows), table).toEqual(before[table]);
       expect(
-        rows.every((r) => r.userId === B),
+        (await live(table)).every((r) => r.userId === B),
         `${table} owned by the new account`,
       ).toBe(true);
     }
@@ -116,6 +153,42 @@ describe('importing into a fresh account (replace)', () => {
     expect(profile?.realisticMargin).toBe(7);
     expect(profile?.nickname).toBe('Geva');
     expect(await db.profiles.get(A)).toBeUndefined();
+  });
+
+  it('gives rows from another account new ids, so they cannot clash with the old rows still on the server', async () => {
+    const { semester, course, items, task } = await accountWithData();
+    const old = new Set([semester.id, course.id, task.id, ...items.map((i) => i.id)]);
+    for (const table of ['components'] as const) for (const r of await live(table)) old.add(r.id);
+    const parsed = parseBackup(JSON.stringify(await exportBackup()));
+    if (!parsed.ok) throw new Error(parsed.reason);
+
+    await wipe(B);
+    await completeOnboarding({ nickname: 'x', university: 'ITB' });
+    await importBackup(parsed.backup, 'replace');
+
+    for (const table of ['semesters', 'courses', 'components', 'items', 'tasks'] as const) {
+      const rows = await live(table);
+      expect(rows.length, table).toBeGreaterThan(0);
+      expect(
+        rows.some((r) => old.has(r.id)),
+        `${table} reuses an id of the other account`,
+      ).toBe(false);
+    }
+  });
+
+  it('is the same on a second import of the same file: nothing is added twice', async () => {
+    await accountWithData();
+    const parsed = parseBackup(JSON.stringify(await exportBackup()));
+    if (!parsed.ok) throw new Error(parsed.reason);
+    await wipe(B);
+    await completeOnboarding({ nickname: 'x', university: 'ITB' });
+
+    await importBackup(parsed.backup, 'merge');
+    const once = await shape();
+    const queued = await db.outbox.count();
+    await importBackup(parsed.backup, 'merge');
+    expect(await shape()).toEqual(once);
+    expect(await db.outbox.count()).toBe(queued);
   });
 
   it('queues everything for sync so the other devices get it', async () => {

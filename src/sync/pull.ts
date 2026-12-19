@@ -4,16 +4,23 @@ import type { SyncClient } from './types';
 
 const EPOCH = '1970-01-01T00:00:00.000Z';
 
-/** Writes pulled rows into Dexie, except rows with a change still waiting to be uploaded. */
-async function store(table: TableName, rows: { id: string; updatedAt: string }[]): Promise<number> {
-  const pending = new Set(
-    (await db.outbox.where('table').equals(table).toArray()).map((e) => e.rowId),
-  );
-  const existing = await db.table(table).bulkGet(rows.map((r) => r.id));
-  // An equal updatedAt is the very same version, so there is nothing to write.
-  const fresh = rows.filter((r, i) => !pending.has(r.id) && existing[i]?.updatedAt !== r.updatedAt);
-  await db.table(table).bulkPut(fresh);
-  return fresh.length;
+/**
+ * Writes pulled rows into Dexie, except rows with a change still waiting to be uploaded. The check
+ * and the write are one transaction, so an edit she makes in between cannot be overwritten.
+ */
+function store(table: TableName, rows: { id: string; updatedAt: string }[]): Promise<number> {
+  return db.transaction('rw', db.table(table), db.outbox, async () => {
+    const pending = new Set(
+      (await db.outbox.where('table').equals(table).toArray()).map((e) => e.rowId),
+    );
+    const existing = await db.table(table).bulkGet(rows.map((r) => r.id));
+    // An equal updatedAt is the very same version, so there is nothing to write.
+    const fresh = rows.filter(
+      (r, i) => !pending.has(r.id) && existing[i]?.updatedAt !== r.updatedAt,
+    );
+    await db.table(table).bulkPut(fresh);
+    return fresh.length;
+  });
 }
 
 /**

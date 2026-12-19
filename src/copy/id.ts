@@ -400,7 +400,7 @@ export const t = {
     synced: 'Tersinkron ✓',
     syncing: 'Menyinkronkan...',
     offline: 'Offline, disimpan di perangkat',
-    error: 'Gagal sinkron, coba lagi',
+    error: 'Belum tersinkron, coba lagi',
     retry: 'Coba lagi',
   },
   account: {

@@ -139,6 +139,48 @@ export const summarize = (b: Backup) => ({
   exportedAt: b.exportedAt,
 });
 
+/**
+ * A file from another account (or from the guest) must not reuse its row ids: they may still be on
+ * the server under the old owner, and the database rejects an id that is someone else's. The new
+ * id is worked out from the new owner and the old id, so importing the same file twice meets the
+ * same rows instead of making copies.
+ */
+async function idFor(owner: string, old: string): Promise<string> {
+  const bytes = new TextEncoder().encode(`${owner}:${old}`);
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  hash[6] = (hash[6]! & 0x0f) | 0x40; // version 4 layout, so it is a normal-looking uuid
+  hash[8] = (hash[8]! & 0x3f) | 0x80;
+  const hex = [...hash.slice(0, 16)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+async function withOwnIds(t: Backup['tables'], me: string): Promise<Backup['tables']> {
+  const ids = new Map<string, string>();
+  for (const table of DATA_TABLES) {
+    for (const r of t[table]) ids.set(r.id, await idFor(me, r.id));
+  }
+  const to = (id: string) => ids.get(id) ?? id;
+  const opt = (id?: string) => (id === undefined ? undefined : to(id));
+  return {
+    ...t,
+    semesters: t.semesters.map((r) => ({ ...r, id: to(r.id) })),
+    courses: t.courses.map((r) => ({
+      ...r,
+      id: to(r.id),
+      semesterId: to(r.semesterId),
+      isRetakeOf: opt(r.isRetakeOf),
+    })),
+    components: t.components.map((r) => ({ ...r, id: to(r.id), courseId: to(r.courseId) })),
+    items: t.items.map((r) => ({ ...r, id: to(r.id), componentId: to(r.componentId) })),
+    tasks: t.tasks.map((r) => ({
+      ...r,
+      id: to(r.id),
+      courseId: opt(r.courseId),
+      itemId: opt(r.itemId),
+    })),
+  };
+}
+
 export type ImportMode = 'merge' | 'replace';
 
 /**
@@ -150,12 +192,15 @@ export type ImportMode = 'merge' | 'replace';
  */
 export async function importBackup(backup: Backup, mode: ImportMode): Promise<void> {
   const me = getUserId();
+  // her own file keeps its ids (importing it again is the same rows); anyone else's gets new ones
+  const mine = DATA_TABLES.every((table) => backup.tables[table].every((r) => r.userId === me));
+  const tables = mine ? backup.tables : await withOwnIds(backup.tables, me);
   await db.transaction(
     'rw',
     [db.semesters, db.courses, db.components, db.items, db.tasks, db.profiles, db.outbox],
     async () => {
       for (const table of DATA_TABLES) {
-        const incoming = (backup.tables[table] as Row[]).map((r) => ({
+        const incoming = (tables[table] as Row[]).map((r) => ({
           ...r,
           userId: me,
           deletedAt: null,

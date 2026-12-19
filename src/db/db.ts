@@ -10,6 +10,8 @@ export interface OutboxEntry {
   rowId: ID;
   op: 'upsert' | 'delete';
   at: string;
+  /** The database turned this row down for good; it is skipped (not dropped) until she retries. */
+  rejected?: string;
 }
 
 export interface MetaEntry {

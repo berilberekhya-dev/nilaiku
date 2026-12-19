@@ -1,48 +1,12 @@
 import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js';
 import { useEffect, useState, type ReactNode } from 'react';
-import { db } from '@/db/db';
-import { adoptGuestData, clearLocalData, hasLeftoverData } from '@/db/guest';
-import {
-  GUEST_ID,
-  readAccount,
-  rememberAccount,
-  setUserId,
-  type RememberedAccount,
-} from '@/db/identity';
+import { adoptGuestData, hasLeftoverData } from '@/db/guest';
+import { readAccount, rememberAccount, setUserId, type RememberedAccount } from '@/db/identity';
 import { GuestUpgradeDialog } from '@/features/auth/GuestUpgradeDialog';
 import { SyncEngine } from '@/sync/SyncEngine';
-import { setSync } from '@/sync/status';
 import { AuthContext, type Auth } from './AuthContext';
+import { currentEngine, loginLost, setEngine, signOutHere } from './session';
 import { supabase, syncClient } from './supabase';
-
-let engine: SyncEngine | null = null;
-
-/** The login is over on this device: stop syncing and go back to being nobody in particular. */
-function endLogin() {
-  engine?.stop();
-  engine = null;
-  rememberAccount(null);
-  setUserId(GUEST_ID);
-  setSync({ status: 'synced', lastSyncedAt: null, error: null });
-}
-
-async function signOut() {
-  endLogin();
-  await supabase?.auth.signOut();
-  await clearLocalData();
-}
-
-/**
- * The login ended without her pressing "Keluar" (revoked on another device, account deleted).
- * With nothing waiting to upload the server has everything, so this device is cleared like after
- * a sign-out. Otherwise the unsent changes stay, and the next sign-in asks what to do with them.
- */
-async function loginLost() {
-  if (!readAccount()) return; // a sign-out she asked for already took care of it
-  const waiting = await db.outbox.count();
-  endLogin();
-  if (waiting === 0) await clearLocalData();
-}
 
 /** Session, sign-in and sign-out, and the sync engine that runs while someone is signed in. */
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -86,7 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!userId || !syncClient) return;
     setUserId(userId);
     const running = new SyncEngine(syncClient, syncClient, userId);
-    engine = running;
+    setEngine(running);
     running.start();
     void (async () => {
       await running.syncNow(); // first pull: we now know what the account already holds
@@ -95,7 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })();
     return () => {
       running.stop();
-      if (engine === running) engine = null;
+      if (currentEngine() === running) setEngine(null);
     };
   }, [userId]);
 
@@ -103,7 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAsk(false);
     if (!userId) return;
     await adoptGuestData(userId, { keepData });
-    await engine?.syncNow();
+    await currentEngine()?.syncNow();
   };
 
   const auth: Auth = {
@@ -127,13 +91,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       return error ? error.message : null;
     },
-    signOut,
-    syncNow: async () => void (await engine?.syncNow()),
+    signOut: () => signOutHere(async () => void (await supabase?.auth.signOut())),
+    syncNow: async () => void (await currentEngine()?.syncNow({ retry: true })),
     deleteAccount: async () => {
       if (!supabase) return 'not configured';
       const { error } = await supabase.rpc('delete_my_account');
       if (error) return error.message;
-      await signOut();
+      await signOutHere(async () => void (await supabase?.auth.signOut()));
       return null;
     },
   };

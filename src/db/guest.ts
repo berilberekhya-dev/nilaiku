@@ -66,4 +66,7 @@ export function adoptGuestData(userId: string, { keepData }: { keepData: boolean
 }
 
 /** Sign-out: this device keeps nothing of the account. */
-export const clearLocalData = (): Promise<void[]> => Promise.all(db.tables.map((t) => t.clear()));
+export const clearLocalData = (): Promise<void> =>
+  db.transaction('rw', db.tables, async () => {
+    for (const table of db.tables) await table.clear();
+  });

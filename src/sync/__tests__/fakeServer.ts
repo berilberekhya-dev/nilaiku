@@ -10,6 +10,8 @@ export class FakeServer {
   /** Set to make the next calls fail like a dropped connection. */
   failWith: string | null = null;
   upserts: { table: string; ids: string[] }[] = [];
+  /** Ids the database turns down for good (row-level security, a broken constraint), like Postgres would. */
+  rejectIds = new Set<string>();
   /** Runs inside upsert, before it finishes: lets a test edit data "during" a push. */
   onUpsert: (() => Promise<void>) | null = null;
 
@@ -31,6 +33,12 @@ export class FakeServer {
       from: (table) => ({
         upsert: async (rows) => {
           if (this.failWith) return { error: { message: this.failWith } };
+          // one bad row fails the whole statement, and nothing of it is written
+          if ((rows as Row[]).some((r) => this.rejectIds.has(r.id))) {
+            return {
+              error: { message: 'new row violates row-level security policy', code: '42501' },
+            };
+          }
           await this.onUpsert?.();
           this.seed(table, rows);
           this.upserts.push({ table, ids: (rows as Row[]).map((r) => r.id) });

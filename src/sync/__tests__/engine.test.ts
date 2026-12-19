@@ -111,6 +111,46 @@ describe('SyncEngine.syncNow', () => {
     });
   });
 
+  it('a row the database turns down shows as an error, while everything else still syncs both ways', async () => {
+    const bad = await createSemester({ name: 'Ditolak' });
+    const good = await createSemester({ name: 'Baik' });
+    server.rejectIds.add(bad.id);
+    server.seed('semesters', [
+      {
+        id: 'dari-laptop',
+        user_id: 'u1',
+        name: 'Dari laptop',
+        order: 5,
+        academic_year: null,
+        term: null,
+        target_ips: null,
+        color: 'sky',
+        deleted_at: null,
+      },
+    ]);
+    await make().syncNow();
+
+    expect(useSyncStore.getState().status).toBe('error');
+    expect(useSyncStore.getState().error).toMatch(/1 .*row-level security/);
+    expect(server.rows('semesters').map((r) => r.id)).toContain(good.id);
+    expect((await db.semesters.get('dari-laptop'))?.name).toBe('Dari laptop'); // the download still ran
+  });
+
+  it('"try again" gives a turned-down row another go; the timer alone does not', async () => {
+    const bad = await createSemester({ name: 'Ditolak' });
+    server.rejectIds.add(bad.id);
+    await make().syncNow();
+    server.rejectIds.clear();
+
+    await engine!.syncNow(); // the next timer round: still skipped, still said
+    expect(useSyncStore.getState().status).toBe('error');
+    expect(server.rows('semesters')).toEqual([]);
+
+    await engine!.syncNow({ retry: true }); // she pressed the retry button
+    expect(useSyncStore.getState().status).toBe('synced');
+    expect(server.rows('semesters').map((r) => r.id)).toEqual([bad.id]);
+  });
+
   it('sends nothing while the browser is offline', async () => {
     await createSemester({ name: 'S' });
     await make({ isOnline: () => false }).syncNow();

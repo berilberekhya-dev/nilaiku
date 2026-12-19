@@ -1,6 +1,6 @@
 import { db } from '@/db/db';
 import { pull } from './pull';
-import { push } from './push';
+import { push, retryRejected } from './push';
 import { subscribeToOwnRows } from './realtime';
 import { setSync } from './status';
 import type { RealtimeClient, SyncClient } from './types';
@@ -46,8 +46,11 @@ export class SyncEngine {
     this.opts = { ...DEFAULTS, ...options };
   }
 
-  /** Upload everything queued, then download what changed. One run at a time. */
-  async syncNow(): Promise<void> {
+  /**
+   * Upload everything queued, then download what changed. One run at a time.
+   * `retry`: she pressed the retry button, so rows the database turned down are tried once more.
+   */
+  async syncNow({ retry = false }: { retry?: boolean } = {}): Promise<void> {
     if (this.running) {
       this.again = true; // something changed mid-run: go around once more
       return;
@@ -59,12 +62,22 @@ export class SyncEngine {
     this.running = true;
     setSync({ status: 'syncing', error: null });
     try {
+      if (retry) await retryRejected();
       do {
         this.again = false;
         while ((await push(this.client, this.userId)) > 0);
         await pull(this.client);
       } while (this.again);
-      setSync({ status: 'synced', lastSyncedAt: new Date().toISOString() });
+      // rows the database turned down are not lost, but they are not synced either: say so
+      const stuck = await db.outbox.filter((e) => !!e.rejected).toArray();
+      setSync(
+        stuck.length > 0
+          ? {
+              status: 'error',
+              error: `${stuck.length} change(s) turned down by the server: ${stuck[0]!.rejected}`,
+            }
+          : { status: 'synced', lastSyncedAt: new Date().toISOString() },
+      );
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       setSync(looksOffline(message) ? { status: 'offline' } : { status: 'error', error: message });
@@ -90,7 +103,7 @@ export class SyncEngine {
   start() {
     if (!this.stopped) return;
     this.stopped = false;
-    void this.syncNow();
+    void retryRejected().then(() => this.syncNow()); // every start gives turned-down rows one more go
     this.interval = setInterval(() => void this.syncNow(), this.opts.intervalMs);
     db.outbox.hook('creating', this.onWrite);
     if (typeof window !== 'undefined') {

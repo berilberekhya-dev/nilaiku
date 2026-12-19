@@ -1,7 +1,8 @@
 /** The few Supabase calls the sync code uses, so tests can swap in a fake server. */
 export interface SyncResult<T = unknown> {
   data?: T | null;
-  error: { message: string } | null;
+  /** `code` is Postgres' own error code when the database itself said no (empty for a dropped connection). */
+  error: { message: string; code?: string } | null;
 }
 
 export interface SyncClient {

@@ -173,7 +173,7 @@ test('signed in: the chip says synced, and sign-out warns about changes that are
       }
     ).nilaiku.createSemester({ name: 'Belum terkirim' }),
   );
-  await expect(chip(page, 'Gagal sinkron, coba lagi')).toBeVisible({ timeout: 10_000 });
+  await expect(chip(page, 'Belum tersinkron, coba lagi')).toBeVisible({ timeout: 10_000 });
 
   await page.getByRole('link', { name: 'Pengaturan' }).click();
   await expect(page.getByText('Masuk sebagai tes@example.com')).toBeVisible();
