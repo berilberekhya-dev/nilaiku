@@ -34,6 +34,7 @@ export function SuggestionSettings({ profile }: { profile: Profile }) {
         aria-label={label}
         value={value}
         onCommit={set}
+        live
         min={0}
         max={max}
         allowEmpty={false}

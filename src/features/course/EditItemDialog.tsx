@@ -51,6 +51,7 @@ function ItemForm({ item, onDone }: { item: Item; onDone: () => void }) {
           aria-label={t.grades.itemMaxLabel}
           value={maxScore}
           onCommit={setMaxScore}
+          live
           min={1}
           allowEmpty={false}
         />

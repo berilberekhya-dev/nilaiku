@@ -14,6 +14,11 @@ interface Props {
   allowEmpty?: boolean;
   /** Text after the number, like "/ 100". */
   suffix?: string;
+  /**
+   * Hand every valid value to onCommit while typing. For a field that sits next to a Save button:
+   * tapping a button on an iPhone does not leave the field, so nothing would be committed.
+   */
+  live?: boolean;
   className?: string;
 }
 
@@ -34,6 +39,7 @@ export function NumberInput({
   max,
   allowEmpty = true,
   suffix,
+  live = false,
   className,
   'aria-label': ariaLabel,
 }: Props) {
@@ -81,6 +87,11 @@ export function NumberInput({
           onChange={(e) => {
             pending.current = e.target.value;
             setDraft(e.target.value);
+            if (live) {
+              const parsed = parseDecimal(e.target.value);
+              if (parsed.ok && inRange(parsed.value) && parsed.value !== value)
+                onCommit(parsed.value);
+            }
           }}
           onFocus={(e) => e.currentTarget.select()}
           onBlur={commit}

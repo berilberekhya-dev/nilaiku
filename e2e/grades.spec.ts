@@ -39,6 +39,7 @@ test('M2 flow: semester, course, items, scores, reload, weight warning, undo', a
   await page.getByRole('button', { name: 'Pengaturan UTS', exact: true }).click();
   await page.getByText('Atur sendiri').click();
   await page.getByRole('button', { name: 'Simpan' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
   const uts = section(page, /^UTS/);
   await uts.getByRole('button', { name: '+ Item' }).click();
   await uts.getByRole('button', { name: '+ Item' }).click();
@@ -49,6 +50,7 @@ test('M2 flow: semester, course, items, scores, reload, weight warning, undo', a
     await page.getByRole('button', { name: `Ubah ${from}` }).click();
     await page.getByLabel('Nama item').fill(to);
     await page.getByRole('button', { name: 'Simpan' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
   }
   await page.getByLabel('Bobot UTS Tulis').fill('70');
   await page.getByLabel('Bobot UTS Tulis').press('Enter');

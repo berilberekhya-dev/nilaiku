@@ -33,7 +33,11 @@ test('TC2: prediction, recommendation, challenge, and what each item needs', asy
   await expect(box.getByText(/Tantangan: AB \(try hard, butuh rata-rata 79/)).toBeVisible();
 
   // choosing A: every one of the 7 open items shows "Butuh 90" in Rata mode
-  await box.getByRole('radio', { name: /^A / }).click({ force: true });
+  // what she taps is the bubble (the label); the radio itself is visually hidden
+  await box
+    .locator('label')
+    .filter({ has: page.getByRole('radio', { name: /^A / }) })
+    .click();
   await expect(box.getByRole('radio', { name: /^A / })).toBeChecked();
   await expect(page.getByText('Butuh 90', { exact: true })).toHaveCount(7);
   // the choice is remembered after a reload

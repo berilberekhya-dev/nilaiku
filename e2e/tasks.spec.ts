@@ -81,6 +81,21 @@ test('finishing a task linked to a grade item asks for the score and saves it in
   await expect(page.getByLabel('Selesaikan Belajar UTS')).toBeChecked(); // listed under the course too
 });
 
+test('tapping "Simpan nilai" right after typing still saves: an iPhone keeps the focus in the field', async ({
+  page,
+}) => {
+  await loadSample(page);
+  await addLinkedTask(page, 'Belajar UTS', 'UTS Tulis');
+  await goToList(page);
+  await page.getByLabel('Selesaikan Belajar UTS').click();
+  const ask = page.getByRole('dialog', { name: 'Sudah dapat nilainya?' });
+  await ask.getByLabel('Nilai').fill('85');
+  await ask.getByRole('button', { name: 'Simpan nilai' }).dispatchEvent('click'); // no blur first
+  await expect(ask).toBeHidden();
+  await openFirstCourse(page);
+  await expect(page.getByLabel('Nilai UTS Tulis')).toHaveValue('85');
+});
+
 test('a score prompt can be skipped', async ({ page }) => {
   await loadSample(page);
   await addLinkedTask(page, 'Belajar UTS', 'UTS Tulis');
@@ -126,6 +141,7 @@ test('the + button opens quick add on any page (phone)', async ({ page, isMobile
   await page.getByRole('button', { name: 'Tambah' }).click();
   await page.getByRole('dialog').getByLabel('Tambah tugas').fill('Beli buku besok');
   await page.getByRole('dialog').getByRole('button', { name: 'Tambah', exact: true }).click();
+  await expect(page.getByRole('dialog')).toBeHidden(); // saved: leaving now would cut the write short
   await goToList(page);
   await expect(page.getByRole('button', { name: 'Beli buku' })).toBeVisible();
 });

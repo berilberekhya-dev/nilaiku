@@ -94,6 +94,7 @@ test('marking a course as a retake in its edit dialog replaces the old attempt i
   await page.getByRole('button', { name: 'Ubah', exact: true }).click();
   await page.getByLabel('Mengulang mata kuliah').selectOption({ label: 'Semester 1 · Kalkulus' });
   await page.getByRole('button', { name: 'Simpan' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden(); // saved: leaving now would cut the write short
   await page.goto('/nilai');
   await expect(page.getByRole('group', { name: 'IPK aktual' })).toContainText('3,38');
 });

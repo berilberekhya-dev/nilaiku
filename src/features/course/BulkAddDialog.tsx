@@ -39,6 +39,7 @@ export function BulkAddDialog({
               aria-label={t.grades.quickFillLabel}
               value={count}
               onCommit={setCount}
+              live
               min={1}
               max={30}
               allowEmpty={false}

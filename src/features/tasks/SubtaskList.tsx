@@ -3,8 +3,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { inputClass } from '@/components/ui/Field';
 import { t } from '@/copy/id';
-import { updateTask } from '@/db/repo';
-import { newId } from '@/db/repo/core';
+import { addSubtask, updateTask } from '@/db/repo';
 import type { Task } from '@/db/types';
 import { cx } from '@/lib/cx';
 
@@ -14,8 +13,8 @@ export function SubtaskList({ task }: { task: Task }) {
   const add = async () => {
     const title = text.trim();
     if (!title) return;
-    await save([...task.subtasks, { id: newId(), title, done: false }]);
-    setText('');
+    setText(''); // at once: what she types next must not be wiped when this save finishes
+    await addSubtask(task.id, title);
   };
   return (
     <div className="grid gap-2">

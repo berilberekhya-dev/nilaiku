@@ -87,6 +87,7 @@ function ComponentForm({
               aria-label={t.grades.weightLabel}
               value={field.value}
               onCommit={(v) => field.onChange(v ?? 0)}
+              live
               min={0}
               max={100}
               allowEmpty={false}
@@ -125,6 +126,7 @@ function ComponentForm({
                     aria-label={t.grades.dropLowest}
                     value={field.value}
                     onCommit={(v) => field.onChange(Math.floor(v ?? 0))}
+                    live
                     min={0}
                     max={itemCount - 1}
                     allowEmpty={false}

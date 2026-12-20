@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../db';
 import {
   addItems,
+  addSubtask,
   createCourse,
   createSemester,
   createTask,
@@ -158,5 +159,15 @@ describe('tasks linked to a course or an item', () => {
     const before = await db.outbox.where('table').equals('tasks').count();
     await deleteCourse(c.id);
     expect(await db.outbox.where('table').equals('tasks').count()).toBe(before + 1);
+  });
+});
+
+describe('addSubtask', () => {
+  it('keeps both steps when two are added before the screen has caught up', async () => {
+    const task = await createTask({ title: 'Skripsi' });
+    await Promise.all([addSubtask(task.id, 'Bab 1'), addSubtask(task.id, 'Bab 2')]);
+    const stored = (await db.tasks.get(task.id))!;
+    expect(stored.subtasks.map((s) => s.title).sort()).toEqual(['Bab 1', 'Bab 2']);
+    expect(stored.progress).toBe(0); // automatic progress follows the steps
   });
 });

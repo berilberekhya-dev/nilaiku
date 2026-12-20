@@ -102,6 +102,7 @@ export function ScaleEditor({
                 aria-label={t.scale.minLabel(b.letter)}
                 value={b.min}
                 onCommit={(v) => setBand(i, { min: v ?? b.min })}
+                live
                 min={0}
                 max={100}
                 allowEmpty={false}
@@ -112,6 +113,7 @@ export function ScaleEditor({
                 aria-label={t.scale.pointsLabel(b.letter)}
                 value={b.points}
                 onCommit={(v) => setBand(i, { points: v ?? b.points })}
+                live
                 min={0}
                 max={10}
                 allowEmpty={false}
@@ -164,6 +166,7 @@ export function ScaleEditor({
             aria-label={t.scale.preview}
             value={test}
             onCommit={setTest}
+            live
             min={0}
             max={100}
             allowEmpty={false}

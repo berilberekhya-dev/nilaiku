@@ -34,6 +34,7 @@ function Ask({ itemId, onClose }: { itemId: string; onClose: () => void }) {
           aria-label={t.tasks.scorePrompt.label}
           value={score}
           onCommit={setValue}
+          live
           min={0}
           max={item.maxScore}
           suffix={t.grades.itemMax(formatNumber(item.maxScore))}

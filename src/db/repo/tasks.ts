@@ -64,6 +64,16 @@ export function updateTask(id: ID, changes: TaskChanges): Promise<void> {
   });
 }
 
+/** Adds a step to the stored task, not to the copy on screen, so two quick adds both stay. */
+export function addSubtask(id: ID, title: string): Promise<void> {
+  return db.transaction('rw', db.tasks, db.outbox, async () => {
+    const row = await db.tasks.get(id);
+    if (!row) return;
+    const subtasks = [...row.subtasks, { id: newId(), title, done: false }];
+    await save('tasks', [applyChanges(row, { subtasks })]);
+  });
+}
+
 /** Drops the task into a board column at `index` and numbers that column again. */
 export function moveTask(id: ID, status: Task['status'], index: number): Promise<void> {
   return db.transaction('rw', db.tasks, db.outbox, async () => {

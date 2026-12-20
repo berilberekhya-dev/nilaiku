@@ -28,6 +28,18 @@ test('changing the A cut-off of Kimia changes only Kimia', async ({ page }) => {
   await expect(page.getByLabel('Batas nilai A', { exact: true })).toHaveValue('80');
 });
 
+test('tapping Simpan right after typing still saves: an iPhone keeps the focus in the field', async ({
+  page,
+}) => {
+  await openCourse(page, 'Kimia Dasar');
+  await page.getByRole('button', { name: 'Batas nilai' }).click();
+  await page.getByLabel('Batas nilai A', { exact: true }).fill('85');
+  // no Enter, no tap elsewhere, and the click does not move focus (as on a phone)
+  await page.getByRole('button', { name: 'Simpan' }).dispatchEvent('click');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(summary(page).getByRole('radio', { name: /^A 89\b/ })).toBeVisible();
+});
+
 test('the preview shows which letter a score gets, and bad cut-offs cannot be saved', async ({
   page,
 }) => {
