@@ -1,6 +1,10 @@
 # Nilaiku
 
-A grade tracker for Indonesian university students. Each course has weighted components and items, and the app shows the current and projected grade, the score needed for a target letter, IPS and IPK. Works offline, installs as a PWA, and syncs between devices.
+A grade tracker for Indonesian university students (Bahasa Indonesia: [README.id.md](README.id.md)). Each course has weighted components and items, and the app shows the current and projected grade, the score needed for a target letter, IPS and IPK. It works offline, installs as an app (PWA), and syncs between devices once you sign in.
+
+- Local first: everything is saved on the device at once (IndexedDB). Accounts and sync are optional.
+- Private by design: every row belongs to one account and the database refuses to show it to anyone else (row level security, tested).
+- Playful: Selly the cell, count-up numbers, confetti, and a small play room for breaks.
 
 ## Run it
 
@@ -8,51 +12,28 @@ A grade tracker for Indonesian university students. Each course has weighted com
 npm install
 npm run dev       # http://localhost:5173
 npm test          # unit tests (Vitest)
-npm run e2e       # browser tests (Playwright, uses the Chrome that is already installed)
+npm run e2e       # browser tests (Playwright)
 npm run lint
 npm run build     # type check, then the production build in dist/
 npm run preview   # serve dist/ locally (this is where the service worker runs)
 ```
 
-`npm run e2e` starts what it needs itself: two dev servers (one guest-only, one with a fake Supabase address) and a build served with `vite preview` for the offline tests.
+Without Supabase settings the app is a local-only guest app. `npm run e2e` starts what it needs itself: two dev servers (guest-only, and one with a fake Supabase address) and a production build served with `vite preview` for the offline tests.
 
-## Accounts and sync (Supabase)
+Browser tests run in Chrome (the one already installed) and in WebKit, the engine under every iPhone browser, as the stand-in for a real iPhone. Install WebKit once with `npx playwright install webkit`.
 
-Without Supabase settings the app runs as a local-only guest app. To turn on accounts and sync:
+## Setting up accounts, sync and hosting
 
-1. Create a free project at supabase.com.
-2. In the dashboard open SQL Editor, paste `supabase/migrations/0001_init.sql` and run it, then do the same with `0002_delete_account.sql`.
-3. Authentication, URL Configuration: add `http://localhost:5173` (and later the deployed address) as a redirect URL.
-4. Copy `.env.example` to `.env.local` and fill in the Project URL and the anon public key (Project Settings, API). Never commit `.env.local`, and never put the service-role key or the database password anywhere in this project.
+Step by step, with the exact menu names: [docs/setup-supabase-vercel.en.md](docs/setup-supabase-vercel.en.md) (Bahasa Indonesia: [docs/setup-supabase-vercel.id.md](docs/setup-supabase-vercel.id.md)). In short:
 
-The database rules are tested with `npm test` (`supabase/tests/rls.test.ts` runs the real SQL in an in-process Postgres). `supabase/tests/rls.test.sql` is the same check for `npx supabase test db`, which needs Docker.
+1. Create a free Supabase project and run `supabase/migrations/0001_init.sql`, then `0002_delete_account.sql`, in its SQL editor.
+2. Put the **Project URL** and the **publishable key** (the old name is the `anon` public key) in `.env.local` (copy `.env.example`). Never the secret or service_role key, and never the database password.
+3. Optional Google sign-in: switch on the Google provider in Supabase, then set `VITE_GOOGLE_SIGN_IN=true`. The button stays hidden until then.
+4. Host the built app anywhere that serves static files; `vercel.json` is ready for Vercel (every path goes to `index.html`, and `sw.js` is never cached). Add the host's address to the Supabase redirect URLs.
 
-Supabase's built-in email sender only allows a few magic-link emails per hour. For real use either add your own SMTP server (Authentication, SMTP Settings) or turn on Google sign-in below.
+Nothing is deployed or pushed from this repository until the owner says so.
 
-### Google sign-in (optional)
-
-The "Masuk dengan Google" button only shows when `VITE_GOOGLE_SIGN_IN=true`.
-
-1. Google Cloud Console, APIs and Services, Credentials: create an OAuth client ID of type Web application. Add `https://<your-project>.supabase.co/auth/v1/callback` as an authorized redirect URI.
-2. Supabase, Authentication, Providers, Google: switch it on and paste the client ID and secret there (they stay in Supabase, not in this project).
-3. Put `VITE_GOOGLE_SIGN_IN=true` in `.env.local` (and in the host's environment variables when deployed).
-
-## Publishing (Vercel)
-
-Nothing is deployed from this repository until the owner says so. When that day comes:
-
-1. Push the repository to GitHub and import it in Vercel (framework preset: Vite, build command `npm run build`, output directory `dist`). `vercel.json` already sends every path to `index.html` and keeps `sw.js` from being cached.
-2. Add the environment variables `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and, if Google is set up, `VITE_GOOGLE_SIGN_IN` in the Vercel project settings.
-3. In Supabase, Authentication, URL Configuration, add the Vercel address as a redirect URL (and make it the Site URL).
-4. Open the address on a phone: Chrome offers "Pasang aplikasi" (and Settings, Tentang explains the steps on iPhone).
-
-The service worker caches the whole app on the first visit, so the site opens offline with the last synced data. A new version is offered with a toast ("Muat ulang") and never forced.
-
-## Backups
-
-Settings, Data: "Ekspor data (JSON)" saves everything in one file; "Impor data" reads it back, either merged into what is there or replacing it. The file layout is checked with the same Zod schemas as data coming from the server, and it carries a `schemaVersion`.
-
-## Where things live
+## What is inside
 
 | Path               | What                                                           |
 | ------------------ | -------------------------------------------------------------- |
@@ -62,11 +43,24 @@ Settings, Data: "Ekspor data (JSON)" saves everything in one file; "Impor data" 
 | `src/auth/`        | Supabase client, session, sign-in and sign-out.                |
 | `src/features/`    | One folder per screen.                                         |
 | `src/copy/id.ts`   | Every string the UI shows (Indonesian).                        |
-| `supabase/`        | SQL migrations and pgTAP row-level-security tests.             |
+| `supabase/`        | SQL migrations and row-level-security tests.                   |
+| `docs/`            | Setup guides (English and Indonesian).                         |
 | `e2e/`             | Playwright tests (flows, accessibility with axe, offline use). |
 
-## Checks that were run
+How it works in a few lines:
 
-- Unit tests (grade math with property tests, database, sync, backup) and Playwright flows on phone and laptop sizes.
-- axe accessibility audit of every page and dialog in both themes: no serious or critical problems.
-- Lighthouse on the production build, mobile profile: performance 90 to 100, accessibility 100, best practices 100.
+- Every change is written to the device and queued in an outbox. A sync engine uploads the queue (parents before children) and downloads what changed on the server; the server stamps its own time, so a wrong clock on a phone cannot reorder anything. Deletes are soft, so they sync and can be undone.
+- A row the database turns down for good is flagged and skipped (not dropped), so one bad row never stops the rest. A server row this version cannot read is skipped too and shows up as a note in Settings, Akun.
+- Rounding follows each course's own scale (two decimals by default; whole numbers too), and the needed-score advice agrees with the letter that is shown.
+
+## Backups
+
+Settings, Data: "Ekspor data (JSON)" saves everything in one file; "Impor data" reads it back, either merged into what is there or replacing it. The file is checked with the same schemas as data coming from the server and carries a `schemaVersion`. A backup from another account gets new row ids on import, so it can never collide with the old account's rows on the server.
+
+## Checks
+
+- Unit tests for the grade math (including property tests), the database, sync, backup, session handling and the copy tone.
+- Browser flows on a phone size and a laptop size in Chrome, the sign-in screens against a fake Supabase, offline use against the production build, an axe accessibility audit of every page and dialog in both themes, and the same flows in WebKit.
+- Lighthouse on the production build (mobile profile): performance 90 to 100, accessibility 100.
+
+Not checked from here: a real Supabase project (two devices syncing, the real email link, real row-level security via `supabase test db`, which needs Docker), Google sign-in against real Google, and a physical iPhone.
