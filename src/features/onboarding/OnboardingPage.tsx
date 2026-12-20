@@ -6,13 +6,17 @@ import { BouncingCellLoader } from '@/components/decor/BouncingCellLoader';
 import { LiveSelly } from '@/components/mascot/LiveSelly';
 import { Button } from '@/components/ui/Button';
 import { Field, inputClass } from '@/components/ui/Field';
+import { useAuth } from '@/auth/useAuth';
 import { t } from '@/copy/id';
 import { useProfile } from '@/db/hooks';
 import { completeOnboarding } from '@/db/repo';
 import { loadSample } from '@/db/seed';
 import { celebrate } from '@/lib/celebrate';
+import { requestPersistentStorage } from '@/lib/persist';
 
 const STEPS = 4;
+
+const firstName = (full: string | null) => (full?.split(/\s+/)[0] ?? '').slice(0, 24);
 
 function Step({
   title,
@@ -43,7 +47,11 @@ export function OnboardingPage() {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
   const [step, setStep] = useState(0);
-  const [name, setName] = useState('');
+  const auth = useAuth();
+  const [typedName, setTypedName] = useState<string | null>(null);
+  // until she types, the nickname starts from her first name at Google (when she signed in with it)
+  const name = typedName ?? firstName(auth.displayName);
+  const setName = setTypedName;
   const [school, setSchool] = useState<'ITB' | 'other'>('ITB');
   const [otherSchool, setOtherSchool] = useState('');
   const [faculty, setFaculty] = useState('');
@@ -69,6 +77,7 @@ export function OnboardingPage() {
       faculty: faculty.trim() || undefined,
       major: major.trim() || undefined,
     });
+    requestPersistentStorage();
     celebrate('onboarding', 'grape');
     navigate('/', { replace: true });
   }

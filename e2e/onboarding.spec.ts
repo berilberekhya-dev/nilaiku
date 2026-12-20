@@ -59,3 +59,28 @@ test('someone who finished onboarding does not see it again', async ({ page }) =
   await page.goto('/mulai');
   await expect(page).toHaveURL((u) => u.pathname === '/');
 });
+
+test('finishing onboarding asks the browser to keep her data (Safari clears sites that sit unused)', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    (window as unknown as { persistAsked: number }).persistAsked = 0;
+    Object.defineProperty(navigator.storage, 'persist', {
+      configurable: true,
+      value: () => {
+        (window as unknown as { persistAsked: number }).persistAsked++;
+        return Promise.resolve(true);
+      },
+    });
+  });
+  await page.goto('/mulai');
+  await page.getByLabel('Namamu').fill('Tes');
+  await page.getByRole('button', { name: 'Lanjut' }).click();
+  await page.getByRole('button', { name: 'Lewati' }).click();
+  await page.getByRole('button', { name: 'Mulai kosong' }).click();
+  await page.getByRole('button', { name: 'Ke Beranda' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Selamat');
+  expect(
+    await page.evaluate(() => (window as unknown as { persistAsked: number }).persistAsked),
+  ).toBe(1);
+});

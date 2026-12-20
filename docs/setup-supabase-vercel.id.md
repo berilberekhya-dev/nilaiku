@@ -33,6 +33,14 @@ Nama menu di dashboard kadang berubah. Kalau tombolnya tidak ada di tempat yang 
 
 6. Jalankan `npm run dev`, buka <http://localhost:5173>, pilih **Masuk dengan email**, lalu buka tautan di email pada perangkat yang sama. Di Pengaturan, bagian **Akun**, harusnya tertulis kamu sudah masuk. Coba tambah nilai di browser HP dan lihat muncul di laptop dalam beberapa detik.
 
+7. Buat email membawa kode enam angka juga. Ini perlu di iPhone: aplikasi yang ditambahkan ke Layar Utama tidak berbagi penyimpanan dengan Safari, jadi tautan di email (yang terbuka di Safari) tidak bisa memasukkan aplikasinya, tapi mengetik kodenya bisa. Buka **Authentication**, lalu **Emails**, lalu **Templates**, pilih **Magic link**, dan tambahkan baris ini ke pesannya:
+
+   ```html
+   <p>Kode masuk: {{ .Token }}</p>
+   ```
+
+   Halaman masuk di aplikasi lalu menampilkan kotak "Kode dari email".
+
 Perlu diketahui:
 
 - Pengirim email bawaan Supabase hanya mengirim beberapa email per jam. Untuk dipakai tiap hari, pasang pengirim email sendiri (**Authentication**, lalu **Emails**, lalu **SMTP Settings**; paket gratis layanan email transaksional sudah cukup) atau pakai masuk dengan Google di bawah.

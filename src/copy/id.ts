@@ -386,6 +386,15 @@ export const t = {
     sentBody: (email: string) =>
       `Kami kirim tautan masuk ke ${email}. Buka tautannya di perangkat ini, ya.`,
     otherEmail: 'Pakai email lain',
+    codeLabel: 'Kode dari email',
+    codeHint:
+      'Kalau emailnya berisi kode, ketik di sini. Ini cara masuk untuk aplikasi di Layar Utama iPhone, karena tautan di email terbuka di Safari.',
+    codeSubmit: 'Masuk dengan kode',
+    codeWrong: 'Kodenya belum cocok atau sudah kedaluwarsa. Cek emailnya, atau minta kode baru ya.',
+    linkExpired: 'Tautan masuknya sudah kedaluwarsa atau sudah dipakai. Minta tautan baru ya.',
+    cancelled: 'Masuk dibatalkan. Coba lagi kapan saja.',
+    signInFailed: 'Belum bisa masuk. Coba lagi, atau pakai email ya.',
+    problemTitle: 'Belum berhasil masuk',
     sendFailed: 'Tautannya belum terkirim. Cek emailnya, lalu coba lagi ya.',
     invalidEmail: 'Isi alamat email yang benar ya',
     upgradeTitle: 'Simpan data contoh ke akunmu?',

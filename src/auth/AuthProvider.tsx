@@ -8,6 +8,13 @@ import { AuthContext, type Auth } from './AuthContext';
 import { currentEngine, loginLost, setEngine, signOutHere } from './session';
 import { supabase, syncClient } from './supabase';
 
+/** The name Google (or the email provider) knows her by, if the session carries one. */
+function nameFrom(session: Session | null | undefined): string | null {
+  const meta = session?.user.user_metadata as { full_name?: unknown; name?: unknown } | undefined;
+  const name = meta?.full_name ?? meta?.name;
+  return typeof name === 'string' && name.trim() ? name.trim() : null;
+}
+
 /** Session, sign-in and sign-out, and the sync engine that runs while someone is signed in. */
 export function AuthProvider({ children }: { children: ReactNode }) {
   // undefined: not known yet. The account remembered on this device stands in for it, so the app
@@ -74,6 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     configured: supabase !== null,
     status: user ? 'signedIn' : session === undefined ? 'loading' : 'guest',
     email: user?.email ?? null,
+    displayName: nameFrom(session),
     googleEnabled: supabase !== null && import.meta.env.VITE_GOOGLE_SIGN_IN === 'true',
     signInWithGoogle: async () => {
       if (!supabase) return 'not configured';
@@ -81,6 +89,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         provider: 'google',
         options: { redirectTo: `${window.location.origin}/` },
       });
+      return error ? error.message : null;
+    },
+    verifyEmailCode: async (email, code) => {
+      if (!supabase) return 'not configured';
+      const { error } = await supabase.auth.verifyOtp({ email, token: code.trim(), type: 'email' });
       return error ? error.message : null;
     },
     signInWithEmail: async (email) => {

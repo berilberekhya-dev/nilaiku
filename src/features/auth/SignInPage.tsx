@@ -4,7 +4,9 @@ import { BackgroundBlobs } from '@/components/decor/BackgroundBlobs';
 import { BouncingCellLoader } from '@/components/decor/BouncingCellLoader';
 import { LiveSelly } from '@/components/mascot/LiveSelly';
 import { Button } from '@/components/ui/Button';
+import { ErrorCard } from '@/components/ui/ErrorCard';
 import { Field, inputClass } from '@/components/ui/Field';
+import { takeAuthError } from '@/auth/authError';
 import { useAuth } from '@/auth/useAuth';
 import { t } from '@/copy/id';
 import { db } from '@/db/db';
@@ -40,6 +42,10 @@ export function SignInPage() {
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState('');
+  const [codeProblem, setCodeProblem] = useState(false);
+  // why the last sign-in did not work, when the address brought her back with a reason
+  const [comingBack] = useState(takeAuthError);
 
   if (auth.status === 'loading') return <BouncingCellLoader />;
   if (auth.status === 'signedIn') return <Navigate to="/" replace />;
@@ -54,6 +60,14 @@ export function SignInPage() {
     setBusy(false);
     if (error) setProblem(t.auth.sendFailed);
     else setSentTo(address);
+  };
+  const withCode = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setCodeProblem(false);
+    const error = await auth.verifyEmailCode(sentTo!, code);
+    setBusy(false);
+    if (error) setCodeProblem(true);
   };
   const withGoogle = async () => {
     setProblem(null);
@@ -77,12 +91,43 @@ export function SignInPage() {
           </div>
         </div>
 
+        {comingBack && (
+          <ErrorCard title={t.auth.problemTitle}>
+            <p>
+              {comingBack === 'expired'
+                ? t.auth.linkExpired
+                : comingBack === 'cancelled'
+                  ? t.auth.cancelled
+                  : t.auth.signInFailed}
+            </p>
+          </ErrorCard>
+        )}
+
         {!auth.configured ? (
           <p className="rounded-2xl bg-sunshine/40 px-4 py-2">{t.auth.notConfigured}</p>
         ) : sentTo ? (
           <div className="grid gap-3" role="status">
             <h2 className="font-heading text-2xl">{t.auth.sentTitle}</h2>
             <p>{t.auth.sentBody(sentTo)}</p>
+            <form onSubmit={withCode} noValidate className="grid gap-3">
+              <Field label={t.auth.codeLabel} hint={t.auth.codeHint}>
+                <input
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  className={inputClass}
+                />
+              </Field>
+              {codeProblem && (
+                <p role="alert" className="rounded-xl bg-coral/30 px-3 py-1 text-sm">
+                  {t.auth.codeWrong}
+                </p>
+              )}
+              <Button type="submit" disabled={busy || code.trim().length < 6}>
+                {t.auth.codeSubmit}
+              </Button>
+            </form>
             <Button
               variant="secondary"
               className="justify-self-start"

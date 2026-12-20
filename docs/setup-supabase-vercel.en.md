@@ -33,6 +33,14 @@ Dashboards change their menu names now and then. If a button is not where this g
 
 6. Run `npm run dev`, open <http://localhost:5173>, choose **Masuk dengan email**, and open the link in the email on the same device. Settings, then **Akun** should show you as signed in. Add a score on the phone browser and see it on the laptop within a few seconds.
 
+7. Let the email carry a six-digit code too. This is needed on the iPhone: an app added to the Home Screen does not share storage with Safari, so the link in the email (which opens in Safari) cannot sign the app in, but typing the code can. Open **Authentication**, then **Emails**, then **Templates**, choose **Magic link**, and add this line to the message:
+
+   ```html
+   <p>Kode masuk: {{ .Token }}</p>
+   ```
+
+   The app's sign-in page then shows a box "Kode dari email".
+
 Good to know:
 
 - Supabase's built-in email sender only sends a few emails per hour. For daily use set up your own email sender (**Authentication**, then **Emails**, then **SMTP Settings**; a free plan of a transactional email service is enough) or use Google sign-in below.

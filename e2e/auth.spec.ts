@@ -8,6 +8,7 @@ import { outboxCount } from './helpers';
 
 const API = 'http://localhost:54321';
 const USER = { id: '44444444-4444-4444-8444-444444444444', email: 'tes@example.com' };
+const CODE = '123456'; // the code the fake email carries
 const OTHER = { id: '55555555-5555-4555-8555-555555555555', email: 'lain@example.com' };
 const CORS = {
   'access-control-allow-origin': '*',
@@ -15,17 +16,34 @@ const CORS = {
   'access-control-allow-methods': '*',
 };
 
+/** The signed-in user as the fake server describes them; a Google sign-in brings her name. */
+const authUser = (name?: string) => ({
+  ...USER,
+  aud: 'authenticated',
+  app_metadata: {},
+  user_metadata: name ? { full_name: name } : {},
+  created_at: '2026-01-01T00:00:00Z',
+});
+
 interface Backend {
   failWrites: boolean;
   /** What a renewal of the login does: fine is not needed here, only the two ways it can fail. */
   refresh: 'unreachable' | 'revoked' | null;
   posts: { table: string; rows: Record<string, unknown>[] }[];
   otps: string[];
+  verifies: { email: string; token: string }[];
   rpcs: string[];
 }
 
 async function mockBackend(page: Page): Promise<Backend> {
-  const backend: Backend = { failWrites: false, refresh: null, posts: [], otps: [], rpcs: [] };
+  const backend: Backend = {
+    failWrites: false,
+    refresh: null,
+    posts: [],
+    otps: [],
+    verifies: [],
+    rpcs: [],
+  };
   const json = (route: Route, status: number, body: unknown) =>
     route.fulfill({
       status,
@@ -41,6 +59,20 @@ async function mockBackend(page: Page): Promise<Backend> {
       return json(route, 400, {
         error: 'invalid_grant',
         error_description: 'Invalid Refresh Token: Already Used',
+      });
+    }
+    if (pathname === '/auth/v1/user') return json(route, 200, authUser());
+    if (pathname === '/auth/v1/verify') {
+      backend.verifies.push(req.postDataJSON());
+      if (req.postDataJSON().token !== CODE)
+        return json(route, 403, { msg: 'Token has expired or is invalid' });
+      return json(route, 200, {
+        access_token: 'a.b.c',
+        refresh_token: 'refresh',
+        token_type: 'bearer',
+        expires_in: 3600,
+        expires_at: Math.floor(Date.now() / 1000) + 3600,
+        user: authUser(),
       });
     }
     if (pathname === '/auth/v1/otp') {
@@ -454,4 +486,63 @@ test('a login revoked elsewhere, with changes not uploaded yet: they stay, and t
       ),
     )
     .toBe(true);
+});
+
+// ---- coming back from the sign-in (the address says how it went) ----
+
+test('a magic link that has expired brings her back to the sign-in page with a kind message', async ({
+  page,
+}) => {
+  await mockBackend(page);
+  await page.goto(
+    '/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired',
+  );
+  await expect(page).toHaveURL((u) => u.pathname === '/masuk' && u.hash === '');
+  await expect(page.getByRole('alert')).toContainText('Tautan masuknya sudah kedaluwarsa');
+  await expect(page.getByRole('button', { name: 'Masuk dengan email' })).toBeVisible();
+});
+
+test('cancelling at Google says it was cancelled, and she can try again', async ({ page }) => {
+  await mockBackend(page);
+  await page.goto('/?error=access_denied&error_description=User+denied+access');
+  await expect(page).toHaveURL((u) => u.pathname === '/masuk' && u.search === '');
+  await expect(page.getByRole('alert')).toContainText('Masuk dibatalkan');
+  await expect(page.getByRole('button', { name: 'Masuk dengan Google' })).toBeVisible();
+});
+
+test('coming back from Google with a session signs her in, and her Google name is the nickname to start with', async ({
+  page,
+}) => {
+  await mockBackend(page);
+  await page.route(`${API}/auth/v1/user`, (route) =>
+    route.fulfill({
+      status: 200,
+      headers: { ...CORS, 'content-type': 'application/json' },
+      body: JSON.stringify(authUser('Geva Putri Anindita')),
+    }),
+  );
+  await page.goto(
+    '/#access_token=a.b.c&refresh_token=refresh&expires_in=3600&token_type=bearer&provider_token=g',
+  );
+  await expect(page).toHaveURL((u) => u.pathname === '/mulai' && u.hash === '');
+  await expect(page.getByLabel('Namamu')).toHaveValue('Geva');
+});
+
+// ---- the six-digit code: the way in for the app on an iPhone Home Screen ----
+
+test('the code from the email signs her in without opening the link', async ({ page }) => {
+  const backend = await mockBackend(page);
+  await page.goto('/masuk');
+  await page.getByLabel('Email').fill('tes@example.com');
+  await page.getByRole('button', { name: 'Masuk dengan email' }).click();
+  await expect(page.getByRole('heading', { name: 'Cek emailmu!' })).toBeVisible();
+
+  await page.getByLabel('Kode dari email').fill('999999');
+  await page.getByRole('button', { name: 'Masuk dengan kode' }).click();
+  await expect(page.getByRole('alert')).toContainText('Kodenya belum cocok');
+
+  await page.getByLabel('Kode dari email').fill(CODE);
+  await page.getByRole('button', { name: 'Masuk dengan kode' }).click();
+  await expect(page).toHaveURL((u) => u.pathname === '/mulai'); // a new account still has to onboard
+  expect(backend.verifies.at(-1)).toMatchObject({ email: 'tes@example.com', token: CODE });
 });
