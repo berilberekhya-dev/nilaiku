@@ -40,7 +40,7 @@ beforeAll(async () => {
   `);
   await pg.exec(migration('0001_init.sql'));
   await pg.exec(migration('0002_delete_account.sql'));
-});
+}, 60_000); // starting Postgres in WebAssembly is slow when other test files are busy
 
 beforeEach(async () => {
   await pg.exec('reset role');
