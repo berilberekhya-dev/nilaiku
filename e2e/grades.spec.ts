@@ -51,6 +51,8 @@ test('M2 flow: semester, course, items, scores, reload, weight warning, undo', a
     await page.getByLabel('Nama item').fill(to);
     await page.getByRole('button', { name: 'Simpan' }).click();
     await expect(page.getByRole('dialog')).toBeHidden();
+    // the closing dialog hands focus back to its button a moment later: text typed before that is lost
+    await expect(page.getByRole('button', { name: `Ubah ${to}` })).toBeFocused();
   }
   await page.getByLabel('Bobot UTS Tulis').fill('70');
   await page.getByLabel('Bobot UTS Tulis').press('Enter');
