@@ -1,3 +1,4 @@
+import '@/lib/noEval'; // first: it has to run before any schema is built
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter } from 'react-router';

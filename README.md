@@ -29,7 +29,7 @@ Step by step, with the exact menu names: [docs/setup-supabase-vercel.en.md](docs
 1. Create a free Supabase project and run `supabase/migrations/0001_init.sql`, then `0002_delete_account.sql`, in its SQL editor.
 2. Put the **Project URL** and the **publishable key** (the old name is the `anon` public key) in `.env.local` (copy `.env.example`). Never the secret or service_role key, and never the database password.
 3. Optional Google sign-in: switch on the Google provider in Supabase, then set `VITE_GOOGLE_SIGN_IN=true`. The button stays hidden until then.
-4. Host the built app anywhere that serves static files; `vercel.json` is ready for Vercel (every path goes to `index.html`, and `sw.js` is never cached). Add the host's address to the Supabase redirect URLs.
+4. Host the built app anywhere that serves static files; `vercel.json` is ready for Vercel (every path goes to `index.html`, `sw.js` is never cached, and the browser security headers are set). Add the host's address to the Supabase redirect URLs.
 
 Nothing is deployed or pushed from this repository until the owner says so.
 

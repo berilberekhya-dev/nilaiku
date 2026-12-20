@@ -29,7 +29,7 @@ Langkah demi langkah dengan nama menu yang tepat: [docs/setup-supabase-vercel.id
 1. Buat proyek Supabase gratis, lalu jalankan `supabase/migrations/0001_init.sql` dan sesudahnya `0002_delete_account.sql` di SQL editor-nya.
 2. Taruh **Project URL** dan **publishable key** (nama lamanya `anon` public key) di `.env.local` (salin dari `.env.example`). Jangan pernah key secret atau service_role, dan jangan pernah password database.
 3. Masuk dengan Google (opsional): nyalakan provider Google di Supabase, lalu isi `VITE_GOOGLE_SIGN_IN=true`. Tombolnya tersembunyi sampai itu dilakukan.
-4. Taruh hasil build di hosting mana pun yang melayani file statis; `vercel.json` sudah siap untuk Vercel (semua alamat diarahkan ke `index.html`, dan `sw.js` tidak pernah di-cache). Tambahkan alamat hosting itu ke Redirect URLs di Supabase.
+4. Taruh hasil build di hosting mana pun yang melayani file statis; `vercel.json` sudah siap untuk Vercel (semua alamat diarahkan ke `index.html`, `sw.js` tidak pernah di-cache, dan header keamanan browser sudah diatur). Tambahkan alamat hosting itu ke Redirect URLs di Supabase.
 
 Tidak ada yang diunggah atau dipasang dari repositori ini sampai pemiliknya bilang boleh.
 

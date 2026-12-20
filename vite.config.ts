@@ -11,6 +11,15 @@ const { version } = JSON.parse(
   version: string;
 };
 
+// `vite preview` (and so the browser tests of the production build) sends the same security headers
+// Vercel will send, read from the one place they are written down.
+const vercel = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8')) as {
+  headers: { source: string; headers: { key: string; value: string }[] }[];
+};
+const securityHeaders = Object.fromEntries(
+  vercel.headers.find((h) => h.source === '/(.*)')!.headers.map((h) => [h.key, h.value]),
+);
+
 export default defineConfig({
   define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(version) },
   plugins: [
@@ -45,5 +54,6 @@ export default defineConfig({
       },
     }),
   ],
+  preview: { headers: securityHeaders },
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
 });
