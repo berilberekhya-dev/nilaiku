@@ -1,6 +1,7 @@
+import { withOwnIds, type Backup } from './backup';
 import { db } from './db';
 import { GUEST_ID } from './identity';
-import { save } from './repo/core';
+import { save, type Row } from './repo/core';
 
 const DATA_TABLES = ['semesters', 'courses', 'components', 'items', 'tasks'] as const;
 
@@ -33,25 +34,52 @@ export async function hasLeftoverData(userId: string): Promise<boolean> {
  * After sign-in: re-own those leftover rows (guest or an earlier login's) under the account and
  * queue them for upload (keepData), or drop them. The profile that came with them replaces the
  * account's empty one, but never an account profile she already completed.
+ * Rows an earlier login already uploaded get new ids: the server still holds the old ids under
+ * that account, and it turns down an id that belongs to someone else. Guest rows were never
+ * uploaded, so they keep theirs.
  */
-export function adoptGuestData(userId: string, { keepData }: { keepData: boolean }): Promise<void> {
+export async function adoptGuestData(
+  userId: string,
+  { keepData }: { keepData: boolean },
+): Promise<void> {
+  // worked out before the transaction: the new ids need a digest, which must not wait inside one
+  const left = {} as Record<(typeof DATA_TABLES)[number], Row[]>;
+  for (const table of DATA_TABLES) {
+    left[table] = await db
+      .table(table)
+      .filter((r) => r.userId !== userId)
+      .toArray();
+  }
+  const ofAccounts = (rows: Row[]) => rows.filter((r) => r.userId !== GUEST_ID);
+  const renamed = keepData
+    ? await withOwnIds(
+        {
+          semesters: ofAccounts(left.semesters),
+          courses: ofAccounts(left.courses),
+          components: ofAccounts(left.components),
+          items: ofAccounts(left.items),
+          tasks: ofAccounts(left.tasks),
+          profile: null,
+        } as unknown as Backup['tables'],
+        userId,
+      )
+    : null;
+
   return db.transaction(
     'rw',
     [db.semesters, db.courses, db.components, db.items, db.tasks, db.profiles, db.outbox],
     async () => {
       for (const table of DATA_TABLES) {
-        const rows = await db
-          .table(table)
-          .filter((r) => r.userId !== userId)
-          .toArray();
-        if (keepData) {
-          await save(
-            table,
-            rows.map((r) => ({ ...r, userId })),
-          );
-        } else {
-          await db.table(table).bulkDelete(rows.map((r) => r.id));
+        if (!keepData) {
+          await db.table(table).bulkDelete(left[table].map((r) => r.id));
+          continue;
         }
+        const guestRows = left[table].filter((r) => r.userId === GUEST_ID);
+        await db.table(table).bulkDelete(ofAccounts(left[table]).map((r) => r.id));
+        await save(
+          table,
+          [...guestRows, ...(renamed![table] as Row[])].map((r) => ({ ...r, userId })),
+        );
       }
       const strangers = (await db.profiles.toArray()).filter((p) => p.id !== userId);
       if (strangers.length === 0) return;

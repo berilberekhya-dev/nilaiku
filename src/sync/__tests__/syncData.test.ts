@@ -159,6 +159,52 @@ describe('push when the database turns a row down', () => {
   });
 });
 
+describe('pull when the server holds a row this version cannot read', () => {
+  async function serverWithNewerRow() {
+    const { course } = await seedLocal();
+    await push(server.client());
+    const component = server.rows('components')[0]!;
+    // a newer app on another device writes a component kind this version does not know
+    server.seed('components', [{ ...component, kind: 'lab' }]);
+    server.seed('tasks', [
+      {
+        id: 't1',
+        user_id: 'guest',
+        title: 'Tugas dari laptop',
+        status: 'todo',
+        priority: 'sedang',
+        tags: [],
+        notes: '',
+        subtasks: [],
+        progress_mode: 'auto',
+        progress: 0,
+        order: 0,
+        deleted_at: null,
+      },
+    ]);
+    await Promise.all(db.tables.map((t) => t.clear())); // a fresh device
+    return { course, component };
+  }
+
+  it('skips that row and still downloads everything else', async () => {
+    await serverWithNewerRow();
+    await expect(pull(server.client())).resolves.toBeGreaterThan(0);
+    expect(await db.semesters.count()).toBe(1);
+    expect(await db.tasks.count()).toBe(1); // a later table was not held back
+    expect(await db.components.count()).toBe(4); // the other four components came down
+    expect((await db.meta.get('unreadableRows'))?.value).toBe(1);
+  });
+
+  it('tries the row again next time, so it arrives once the app can read it', async () => {
+    const { component } = await serverWithNewerRow();
+    await pull(server.client());
+    server.seed('components', [{ ...component, kind: 'kuis' }]); // the app now knows the kind
+    await pull(server.client());
+    expect(await db.components.count()).toBe(5);
+    expect((await db.meta.get('unreadableRows'))?.value).toBe(0);
+  });
+});
+
 describe('pull', () => {
   it("brings another device's data over, without queueing it for upload", async () => {
     const { semester, item } = await seedLocal();
@@ -265,10 +311,11 @@ describe('pull', () => {
     expect(await db.semesters.count()).toBe(5);
   });
 
-  it('stops with an error when the server sends a row that does not look right', async () => {
+  it('writes nothing for a row that does not look right, and carries on with the others', async () => {
     server.seed('semesters', [{ id: 's1', name: 5 }]);
-    await expect(pull(server.client())).rejects.toThrow();
+    await expect(pull(server.client())).resolves.toBe(0);
     expect(await db.semesters.count()).toBe(0);
+    expect((await db.meta.get('unreadableRows'))?.value).toBe(1);
   });
 
   it('stops with an error when the server cannot be reached', async () => {

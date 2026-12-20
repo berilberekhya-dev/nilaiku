@@ -154,7 +154,7 @@ async function idFor(owner: string, old: string): Promise<string> {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-async function withOwnIds(t: Backup['tables'], me: string): Promise<Backup['tables']> {
+export async function withOwnIds(t: Backup['tables'], me: string): Promise<Backup['tables']> {
   const ids = new Map<string, string>();
   for (const table of DATA_TABLES) {
     for (const r of t[table]) ids.set(r.id, await idFor(me, r.id));

@@ -166,4 +166,43 @@ describe('data left on the device by a login that ended on its own', () => {
     expect(await db.semesters.count()).toBe(0);
     expect(await db.profiles.get(A)).toBeUndefined();
   });
+
+  it('gets new ids when kept, because the server still holds the old ones under account A', async () => {
+    const server = new FakeServer();
+    server.rls = true;
+    setUserId(A);
+    const semester = await createSemester({ name: 'Semester A' });
+    while ((await push(server.client(), A)) > 0); // A uploaded this much
+    const course = await createCourse({
+      semesterId: semester.id,
+      name: 'Kimia',
+      sks: 3,
+      color: 'mint',
+      emoji: '🧪',
+      template: 'standar',
+    }); // A's login ended before this went up
+    setUserId(B);
+
+    await adoptGuestData(B, { keepData: true });
+    while ((await push(server.client(), B)) > 0);
+
+    expect((await db.outbox.toArray()).filter((e) => e.rejected)).toEqual([]);
+    const [kept] = await db.semesters.toArray();
+    expect(kept).toMatchObject({ name: 'Semester A', userId: B });
+    expect(kept!.id).not.toBe(semester.id);
+    const [moved] = await db.courses.toArray();
+    expect(moved).toMatchObject({ name: 'Kimia', userId: B, semesterId: kept!.id });
+    expect(moved!.id).not.toBe(course.id);
+    expect(server.rows('courses').map((r) => r.user_id)).toEqual([B]);
+  });
+
+  it('keeps the ids of what she entered as a guest, they were never on the server', async () => {
+    const server = new FakeServer();
+    server.rls = true;
+    const semester = await createSemester({ name: 'Semester tamu' }); // guest
+    await adoptGuestData(B, { keepData: true });
+    while ((await push(server.client(), B)) > 0);
+    expect((await db.semesters.toArray()).map((s) => s.id)).toEqual([semester.id]);
+    expect(server.rows('semesters').map((r) => r.id)).toEqual([semester.id]);
+  });
 });

@@ -1,6 +1,6 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { analyze, courseSummary } from '../course';
+import { analyze, courseSummary, finalAtUniform } from '../course';
 import { ips } from '../gpa';
 import { PRESET_ITB } from '../presets';
 import { letterPoints, toLetter } from '../scale';
@@ -71,7 +71,11 @@ describe('properties', () => {
         const { summary, remaining } = analyze(c);
         const r = requiredScores(c, letter);
         const cutoff = r.cutoff!;
-        if (r.status === 'reachable') {
+        if (r.status === 'reachable' && summary.components.some((x) => x.dropPending)) {
+          // a drop that is still pending is applied when the last item comes in: trying the even
+          // score on every open item reaches the cut-off
+          expect(finalAtUniform(c, r.evenScore!)).toBeGreaterThanOrEqual(cutoff - 0.01);
+        } else if (r.status === 'reachable') {
           // the even score lands exactly on the cut-off ...
           expect(summary.secured + (summary.remainingWeight * r.evenScore!) / 100).toBeCloseTo(
             cutoff,

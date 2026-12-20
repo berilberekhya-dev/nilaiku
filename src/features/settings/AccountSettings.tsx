@@ -1,3 +1,4 @@
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/Button';
@@ -16,6 +17,11 @@ const time = (iso: string) =>
 export function AccountSettings() {
   const auth = useAuth();
   const { pending, lastSyncedAt } = useSyncStatus();
+  const unreadable = useLiveQuery(
+    async () => ((await db.meta.get('unreadableRows'))?.value as number | undefined) ?? 0,
+    [],
+    0,
+  );
   const [dialog, setDialog] = useState<'out' | 'delete' | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
@@ -54,6 +60,11 @@ export function AccountSettings() {
             <p className="text-sm text-muted">
               {lastSyncedAt ? t.account.lastSync(time(lastSyncedAt)) : t.account.neverSynced}
             </p>
+            {unreadable > 0 && (
+              <p role="status" className="rounded-2xl bg-sunshine/40 px-4 py-2 text-sm">
+                {t.account.unreadable(unreadable)}
+              </p>
+            )}
             <div className="flex flex-wrap gap-3">
               <Button onClick={() => void auth.syncNow()}>{t.account.syncNow}</Button>
               <Button variant="secondary" onClick={() => setDialog('out')}>

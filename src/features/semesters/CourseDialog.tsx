@@ -106,7 +106,8 @@ function CourseForm({
             <option value="">{t.courses.notRetake}</option>
             {(semesters ?? []).flatMap((s) =>
               s.courses
-                .filter((c) => c.id !== course.id)
+                // not itself, and not a course that is already marked as a retake of this one
+                .filter((c) => c.id !== course.id && c.isRetakeOf !== course.id)
                 .map((c) => (
                   <option key={c.id} value={c.id}>
                     {s.name} · {c.name}

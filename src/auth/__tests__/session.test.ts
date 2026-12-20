@@ -3,6 +3,8 @@ import { db } from '@/db/db';
 import * as guest from '@/db/guest';
 import { getUserId, readAccount, rememberAccount, setUserId } from '@/db/identity';
 import { completeOnboarding, createSemester } from '@/db/repo';
+import { FakeServer } from '@/sync/__tests__/fakeServer';
+import { push } from '@/sync/push';
 import { loginLost, signOutHere } from '../session';
 
 const ME = { id: '77777777-7777-4777-8777-777777777777', email: 'tes@example.com' };
@@ -57,11 +59,26 @@ describe('a login that ends on its own', () => {
     expect(getUserId()).toBe('guest');
   });
 
-  it('does nothing when no account is remembered any more (another tab already dealt with it)', async () => {
+  it('leaves the data alone when no account is remembered any more (another tab already dealt with it), but this tab stops acting as that account', async () => {
     rememberAccount(null);
     await loginLost();
     expect(await db.semesters.count()).toBe(1);
-    expect(getUserId()).toBe(ME.id);
+    expect(getUserId()).toBe('guest');
+  });
+
+  it('never wipes data that was entered without an account, even when the queue looks empty', async () => {
+    // she entered a semester as a guest, signed in and pressed "Nanti" on the question about it;
+    // the first upload skips rows that are not hers and clears their queue entries
+    setUserId('guest');
+    await createSemester({ name: 'Semester tamu' });
+    setUserId(ME.id);
+    const server = new FakeServer();
+    while ((await push(server.client(), ME.id)) > 0);
+    expect(await db.outbox.count()).toBe(0);
+
+    await loginLost(); // days later the session is revoked elsewhere
+    expect((await db.semesters.toArray()).map((s) => s.name)).toContain('Semester tamu');
+    expect(readAccount()).toBeNull();
   });
 });
 

@@ -410,6 +410,8 @@ export const t = {
     signedInAs: (email: string) => `Masuk sebagai ${email}`,
     lastSync: (time: string) => `Terakhir sinkron: ${time}`,
     neverSynced: 'Belum pernah sinkron',
+    unreadable: (n: number) =>
+      `${n} data dari perangkat lain belum bisa dibaca di versi aplikasi ini. Muat ulang aplikasinya untuk versi terbaru, nanti datanya muncul.`,
     syncNow: 'Sinkronkan sekarang',
     signOut: 'Keluar',
     signOutTitle: 'Keluar dari akun?',

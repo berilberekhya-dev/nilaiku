@@ -2,7 +2,7 @@ import type { GradeBand } from '@/db/types';
 import { analyze, type CourseSummary } from './course';
 import { buildInsights, type Insight } from './insights';
 import { bandOf } from './scale';
-import { needFor } from './target';
+import { neededFor } from './target';
 import { DEFAULT_SETTINGS, EPS, type CourseTree, type GradingSettings, type Tier } from './types';
 
 export interface TierRow {
@@ -31,12 +31,13 @@ export interface Suggestions {
 const TRY_HARD_FROM = 95;
 
 function rowFor(
+  course: CourseTree,
   band: GradeBand,
   summary: CourseSummary,
   pace: number,
   settings: GradingSettings,
 ): TierRow {
-  const { need, r } = needFor(summary, band.min);
+  const { need, r } = neededFor(course, summary, band, settings);
   const row = { letter: band.letter, cutoff: band.min, need, r, gap: r === null ? null : r - pace };
   if (need <= EPS) return { ...row, tier: 'aman' };
   if (r === null || r > 100 + EPS) return { ...row, tier: 'mustahil' };
@@ -54,7 +55,7 @@ export function suggestTargets(
 ): Suggestions {
   const { summary } = analyze(course, settings);
   const pace = summary.avg ?? settings.defaultPace;
-  const tiers = course.scale.bands.map((b) => rowFor(b, summary, pace, settings));
+  const tiers = course.scale.bands.map((b) => rowFor(course, b, summary, pace, settings));
 
   const at = tiers.findIndex((t) => t.tier === 'aman' || t.tier === 'realistis');
   const recommended = at >= 0 ? tiers[at]!.letter : null;

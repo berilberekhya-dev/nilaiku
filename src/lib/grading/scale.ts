@@ -8,6 +8,17 @@ export function roundScore(score: number, rounding: GradeScale['rounding']): num
   return score;
 }
 
+/**
+ * The lowest raw score that still lands in a band with this cut-off once the scale's rounding is
+ * applied. With whole-number rounding 79.5 already counts as 80, half a point below the cut-off,
+ * so the needed-score math must agree with the letter toLetter shows.
+ * shortcut: two decimals and no rounding keep the exact cut-off, as the plan's numbers do (the
+ * gap is at most 0.005, below what is shown); change this if a scale ever rounds coarser.
+ */
+export function reachCutoff(min: number, rounding: GradeScale['rounding']): number {
+  return rounding === 'integer' ? Math.ceil(min - EPS) - 0.5 : min;
+}
+
 /** The first band whose cut-off is at most the rounded score. */
 export function toLetter(score: number, scale: GradeScale): string {
   const rounded = roundScore(score, scale.rounding);

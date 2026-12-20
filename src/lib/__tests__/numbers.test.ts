@@ -27,6 +27,11 @@ describe('parseDecimal', () => {
 });
 
 describe('formatNumber', () => {
+  it('never shows a minus sign in front of zero', () => {
+    expect(formatNumber(-0)).toBe('0');
+    expect(formatNumber(-0.001)).toBe('0');
+  });
+
   it('shows a decimal comma like Indonesians write it', () => {
     expect(formatNumber(85.5)).toBe('85,5');
     expect(formatNumber(1234.5)).toBe('1.234,5');

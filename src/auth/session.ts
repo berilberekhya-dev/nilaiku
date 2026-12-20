@@ -1,5 +1,5 @@
 import { db } from '@/db/db';
-import { clearLocalData } from '@/db/guest';
+import { clearLocalData, hasLeftoverData } from '@/db/guest';
 import { GUEST_ID, readAccount, rememberAccount, setUserId } from '@/db/identity';
 import type { SyncEngine } from '@/sync/SyncEngine';
 import { setSync } from '@/sync/status';
@@ -37,13 +37,20 @@ export async function signOutHere(serverSignOut: () => Promise<unknown>): Promis
 
 /**
  * The login ended without her pressing "Keluar" (revoked on another device, account deleted).
- * With nothing waiting to upload the server has everything, so this device is cleared like after
- * a sign-out. Otherwise the unsent changes stay, and the next sign-in asks what to do with them.
+ * With nothing waiting to upload, and nothing on the device that belongs to nobody signed in (what
+ * she entered as a guest and has not decided about), the server has everything, so this device is
+ * cleared like after a sign-out. Otherwise the rows stay, and the next sign-in asks about them.
  */
 export async function loginLost(): Promise<void> {
-  if (signingOut || !readAccount()) return; // a sign-out she asked for, or another tab, did it
+  if (signingOut) return; // a sign-out she asked for is already doing this
+  const account = readAccount();
+  if (!account) {
+    endLogin(); // another tab cleaned up: just stop acting as that account in this one
+    return;
+  }
   const waiting = await db.outbox.count();
+  const undecided = await hasLeftoverData(account.id);
   // wipe first, forget the account after: a page closed half way repeats this at the next start
-  if (waiting === 0) await clearLocalData();
+  if (waiting === 0 && !undecided) await clearLocalData();
   endLogin();
 }

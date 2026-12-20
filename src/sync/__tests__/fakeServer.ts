@@ -12,6 +12,8 @@ export class FakeServer {
   upserts: { table: string; ids: string[] }[] = [];
   /** Ids the database turns down for good (row-level security, a broken constraint), like Postgres would. */
   rejectIds = new Set<string>();
+  /** Like row-level security: an upsert onto a row that belongs to someone else is turned down. */
+  rls = false;
   /** Runs inside upsert, before it finishes: lets a test edit data "during" a push. */
   onUpsert: (() => Promise<void>) | null = null;
 
@@ -34,7 +36,11 @@ export class FakeServer {
         upsert: async (rows) => {
           if (this.failWith) return { error: { message: this.failWith } };
           // one bad row fails the whole statement, and nothing of it is written
-          if ((rows as Row[]).some((r) => this.rejectIds.has(r.id))) {
+          const taken = (rows as Row[]).some((r) => {
+            const there = this.tables[table]?.get(r.id);
+            return this.rls && there && there.user_id !== r.user_id;
+          });
+          if (taken || (rows as Row[]).some((r) => this.rejectIds.has(r.id))) {
             return {
               error: { message: 'new row violates row-level security policy', code: '42501' },
             };

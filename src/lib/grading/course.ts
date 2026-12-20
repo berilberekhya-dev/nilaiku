@@ -74,11 +74,47 @@ const placeholderFor = (c: ComponentTree): Item => ({
   deletedAt: null,
 });
 
-/** Summary plus the ungraded items with their paces; target and suggestion math build on this. */
+/** The course with every open item given a score of `percent` of its own maximum. */
+const withOpenItemsAt = (course: CourseTree, percent: number): CourseTree => ({
+  ...course,
+  components: course.components.map((c) => ({
+    ...c,
+    items: c.items.map((i) =>
+      i.score === null ? { ...i, score: (percent * i.maxScore) / 100 } : i,
+    ),
+  })),
+});
+
+/**
+ * The final score if every open item, and every component that has no items yet, gets the same
+ * `percent`. A "drop lowest" that is still waiting for the last item counts as it will then.
+ */
+export function finalAtUniform(
+  course: CourseTree,
+  percent: number,
+  settings: GradingSettings = DEFAULT_SETTINGS,
+): number {
+  const { summary } = analyzeBase(withOpenItemsAt(course, percent), settings);
+  return summary.secured + (summary.remainingWeight * percent) / 100; // what is left has no items to score
+}
+
+/**
+ * Summary plus the ungraded items with their paces; target and suggestion math build on this.
+ * While a "drop lowest" waits for its last item, the plain average is only a safe floor: the
+ * best possible score is worked out as if everything still open were aced and then dropped.
+ */
 export function analyze(
   course: CourseTree,
   settings: GradingSettings = DEFAULT_SETTINGS,
 ): CourseAnalysis {
+  const base = analyzeBase(course, settings);
+  if (base.summary.components.some((c) => c.dropPending)) {
+    base.summary.max = Math.max(base.summary.max, finalAtUniform(course, 100, settings));
+  }
+  return base;
+}
+
+function analyzeBase(course: CourseTree, settings: GradingSettings): CourseAnalysis {
   const weighed = weigh(course);
   const components: ComponentStat[] = [];
   const open: { item: Item; componentId: ID; w: number }[] = [];

@@ -35,9 +35,30 @@ export function courseGrade(
   return { letter, points: letterPoints(letter, course.scale) ?? 0 };
 }
 
-/** The latest attempt counts: a course is dropped when another course in the list retakes it. */
+/**
+ * The latest attempt counts: a course is dropped when another course in the list retakes it.
+ * Links that loop (two courses each marked as a retake of the other, or a course of itself) cannot
+ * both be right, so only the link from the later course to the earlier one is believed.
+ */
 export const withoutRetaken = (courses: CourseTree[]) => {
-  const retaken = new Set(courses.map((c) => c.isRetakeOf).filter(Boolean));
+  const at = new Map(courses.map((c, i) => [c.id, i]));
+  const byId = new Map(courses.map((c) => [c.id, c]));
+  const loops = (c: CourseTree) => {
+    let next = c;
+    for (let steps = 0; steps <= courses.length; steps++) {
+      const target = next.isRetakeOf ? byId.get(next.isRetakeOf) : undefined;
+      if (!target) return false;
+      if (target.id === c.id) return true;
+      next = target;
+    }
+    return false;
+  };
+  const retaken = new Set(
+    courses
+      .filter((c) => c.isRetakeOf && c.isRetakeOf !== c.id)
+      .filter((c) => !loops(c) || at.get(c.id)! > (at.get(c.isRetakeOf!) ?? -1))
+      .map((c) => c.isRetakeOf),
+  );
   return courses.filter((c) => !retaken.has(c.id));
 };
 

@@ -1,9 +1,14 @@
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 5173;
 const AUTH_PORT = 5174;
 const PREVIEW_PORT = 4173;
 const FAKE_SUPABASE = 'http://localhost:54321'; // never reached: auth.spec answers every request itself
+
+// Chromium runs in the Chrome already installed on the machine (no browser download); the Safari
+// projects run in WebKit, the engine under every iPhone browser, as the stand-in for a real iPhone.
+const chrome = { channel: 'chrome' } as const;
+const iphone = devices['iPhone 14'];
 
 export default defineConfig({
   testDir: 'e2e',
@@ -11,31 +16,55 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: `http://localhost:${PORT}`,
-    channel: 'chrome', // the Chrome already installed on the machine, no browser download
     trace: 'off',
   },
   projects: [
     {
       name: 'mobile',
       testIgnore: /(auth|pwa)\.spec/,
-      use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+      use: { ...chrome, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
     },
     {
       name: 'desktop',
       testIgnore: /(auth|pwa)\.spec/,
-      use: { viewport: { width: 1280, height: 800 } },
+      use: { ...chrome, viewport: { width: 1280, height: 800 } },
     },
     {
       // the same app, started with Supabase settings so the sign-in and sync screens are on
       name: 'auth',
       testMatch: /auth\.spec/,
-      use: { baseURL: `http://localhost:${AUTH_PORT}`, viewport: { width: 1280, height: 800 } },
+      use: {
+        ...chrome,
+        baseURL: `http://localhost:${AUTH_PORT}`,
+        viewport: { width: 1280, height: 800 },
+      },
     },
     {
       // the production build served as is: this is where the service worker and offline use are real
       name: 'pwa',
       testMatch: /pwa\.spec/,
-      use: { baseURL: `http://localhost:${PREVIEW_PORT}`, viewport: { width: 390, height: 844 } },
+      use: {
+        ...chrome,
+        baseURL: `http://localhost:${PREVIEW_PORT}`,
+        viewport: { width: 390, height: 844 },
+      },
+    },
+    // the same specs in WebKit: an iPhone-sized Safari, a desktop Safari, and the sign-in and offline specs
+    { name: 'mobile-safari', testIgnore: /(auth|pwa)\.spec/, use: { ...iphone } },
+    {
+      name: 'desktop-safari',
+      testIgnore: /(auth|pwa)\.spec/,
+      use: { ...devices['Desktop Safari'] },
+    },
+    {
+      name: 'auth-safari',
+      testMatch: /auth\.spec/,
+      use: { ...iphone, baseURL: `http://localhost:${AUTH_PORT}` },
+    },
+    {
+      name: 'pwa-safari',
+      testMatch: /pwa\.spec/,
+      use: { ...iphone, baseURL: `http://localhost:${PREVIEW_PORT}` },
     },
   ],
   webServer: [

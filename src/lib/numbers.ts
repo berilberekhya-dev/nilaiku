@@ -14,7 +14,10 @@ export function parseDecimal(text: string): Parsed {
 const nf = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
 
 /** 85.5 -> "85,5" */
-export const formatNumber = (n: number): string => nf.format(n);
+export const formatNumber = (n: number): string => {
+  const text = nf.format(n);
+  return text === '-0' ? '0' : text; // a tiny negative rounds to zero without keeping its sign
+};
 
 const gpa = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
