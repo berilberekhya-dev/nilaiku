@@ -75,6 +75,7 @@ test('finishing a task linked to a grade item asks for the score and saves it in
   await expect(ask.getByText('Masukkan nilai UTS Tulis')).toBeVisible();
   await ask.getByLabel('Nilai').fill('85');
   await ask.getByRole('button', { name: 'Simpan nilai' }).click();
+  await expect(ask).toBeHidden(); // saved: leaving now would cut the write short
 
   await openFirstCourse(page);
   await expect(page.getByLabel('Nilai UTS Tulis')).toHaveValue('85');

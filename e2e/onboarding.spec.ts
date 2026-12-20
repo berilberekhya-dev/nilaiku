@@ -65,7 +65,8 @@ test('finishing onboarding asks the browser to keep her data (Safari clears site
 }) => {
   await page.addInitScript(() => {
     (window as unknown as { persistAsked: number }).persistAsked = 0;
-    Object.defineProperty(navigator.storage, 'persist', {
+    // on the prototype: some browsers hand out a fresh navigator.storage object each time
+    Object.defineProperty(Object.getPrototypeOf(navigator.storage), 'persist', {
       configurable: true,
       value: () => {
         (window as unknown as { persistAsked: number }).persistAsked++;

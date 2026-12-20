@@ -27,11 +27,13 @@ async function settle(page: Page) {
         .map((el) => `${getComputedStyle(el).opacity} ${getComputedStyle(el).transform}`)
         .join('|'),
     );
+  // quiet for three looks in a row (a slow browser may not have started the fade at the first)
   let before = await look();
-  for (let i = 0; i < 40; i++) {
+  let quiet = 0;
+  for (let i = 0; i < 60 && quiet < 3; i++) {
     await page.waitForTimeout(150);
     const now = await look();
-    if (now === before) return;
+    quiet = now === before ? quiet + 1 : 0;
     before = now;
   }
 }
@@ -166,13 +168,28 @@ test('the onboarding steps have no serious or critical problems', async ({ page 
     const list = await problems(page);
     if (list.length) found[where] = list;
   };
+  // each step is looked at only once its own heading is on screen (the old one fades out first)
+  const step = async (title: string) => {
+    await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+    // and fully faded in: the heading and everything around it is opaque
+    await page.waitForFunction(() => {
+      for (let el: Element | null = document.querySelector('h1'); el; el = el.parentElement) {
+        if (getComputedStyle(el).opacity !== '1') return false;
+      }
+      return true;
+    });
+  };
+  await step('Halo! Aku Selly. Siapa namamu?');
   await check('nama');
   await page.getByLabel('Namamu').fill('Tes');
   await page.getByRole('button', { name: 'Lanjut' }).click();
+  await step('Kamu kuliah di mana?');
   await check('kampus');
   await page.getByRole('button', { name: 'Lewati' }).click();
+  await step('Mau coba pakai contoh dulu?');
   await check('contoh');
   await page.getByRole('button', { name: 'Mulai kosong' }).click();
+  await step('Siap!');
   await check('siap');
   expect(found).toEqual({});
 });

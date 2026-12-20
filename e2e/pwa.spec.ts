@@ -3,7 +3,9 @@ import { expect, test } from '@playwright/test';
 test('the manifest is complete and Chrome finds nothing in the way of installing', async ({
   page,
   context,
+  browserName,
 }) => {
+  test.skip(browserName !== 'chromium', 'the installability check is a Chrome (CDP) feature');
   await page.goto('/mulai');
   const manifest = await (await page.request.get('/manifest.webmanifest')).json();
   expect(manifest).toMatchObject({
@@ -35,6 +37,10 @@ test('after one visit the app opens offline, with the data she entered', async (
   context,
 }) => {
   await page.goto('/mulai');
+  // the service worker caches everything and says so for a few seconds: watch for it from the start
+  const saysReady = expect(page.getByText('Siap dipakai tanpa internet')).toBeVisible({
+    timeout: 30_000,
+  });
   await page.getByLabel('Namamu').fill('Tes');
   await page.getByRole('button', { name: 'Lanjut' }).click();
   await page.getByRole('button', { name: 'Lewati' }).click();
@@ -42,9 +48,8 @@ test('after one visit the app opens offline, with the data she entered', async (
   await page.getByRole('button', { name: 'Ke Beranda' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Tes');
 
-  // the service worker has cached everything and says so
-  await expect(page.getByText('Siap dipakai tanpa internet')).toBeVisible();
-  await page.evaluate(() => navigator.serviceWorker.ready);
+  await saysReady;
+  await page.evaluate(() => navigator.serviceWorker.ready); // installed means everything is cached
 
   await context.setOffline(true);
   await page.reload();
