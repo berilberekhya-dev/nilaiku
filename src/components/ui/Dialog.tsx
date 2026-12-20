@@ -24,9 +24,11 @@ export function DialogContent({
   /** Fills the whole screen (the toys in Ruang Santai). */
   full?: boolean;
 }) {
-  const sheet = 'inset-x-0 bottom-0 max-h-[90dvh] rounded-t-card';
+  // the sheet and the full screen keep clear of the iPhone home indicator
+  const sheet =
+    'inset-x-0 bottom-0 max-h-[90dvh] rounded-t-card pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-6';
   const shape = full
-    ? 'inset-0 rounded-none'
+    ? 'inset-0 rounded-none pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]'
     : side
       ? `${sheet} sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[min(30rem,100vw)] sm:rounded-l-card sm:rounded-tr-none`
       : `${sheet} sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[min(32rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-card`;

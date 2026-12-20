@@ -29,7 +29,7 @@ Nama menu di dashboard kadang berubah. Kalau tombolnya tidak ada di tempat yang 
    VITE_GOOGLE_SIGN_IN=false
    ```
 
-   (Nama variabelnya tetap `ANON_KEY`; isi dengan publishable key.) `.env.local` diabaikan git, jadi tidak pernah ikut terunggah.
+   (Nama variabelnya tetap `ANON_KEY`; isi dengan publishable key. Nama `VITE_SUPABASE_PUBLISHABLE_KEY` juga bisa.) `.env.local` diabaikan git, jadi tidak pernah ikut terunggah.
 
 6. Jalankan `npm run dev`, buka <http://localhost:5173>, pilih **Masuk dengan email**, lalu buka tautan di email pada perangkat yang sama. Di Pengaturan, bagian **Akun**, harusnya tertulis kamu sudah masuk. Coba tambah nilai di browser HP dan lihat muncul di laptop dalam beberapa detik.
 

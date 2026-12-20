@@ -29,7 +29,7 @@ Dashboards change their menu names now and then. If a button is not where this g
    VITE_GOOGLE_SIGN_IN=false
    ```
 
-   (The variable is still called `ANON_KEY`; put the publishable key in it.) `.env.local` is ignored by git, so it is never uploaded.
+   (The variable is still called `ANON_KEY`; put the publishable key in it. The name `VITE_SUPABASE_PUBLISHABLE_KEY` works too.) `.env.local` is ignored by git, so it is never uploaded.
 
 6. Run `npm run dev`, open <http://localhost:5173>, choose **Masuk dengan email**, and open the link in the email on the same device. Settings, then **Akun** should show you as signed in. Add a score on the phone browser and see it on the laptop within a few seconds.
 
