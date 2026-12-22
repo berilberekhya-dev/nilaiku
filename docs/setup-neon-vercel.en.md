@@ -42,7 +42,7 @@ Order matters: do this before step 3.
 3. `npm install`, then `npm run dev`, then open <http://localhost:5173>. Choose **Kirim kode ke email**, type your email, and type the six-digit code that arrives (look in spam too). You are in. Add a semester, wait a few seconds: the chip says **Tersinkron ✓**.
 4. Open the app in a second browser (or a private window), sign in with the same email: the same data appears. This is the real test that sync works. Changes made on one device reach the other within about 30 seconds, or at once when you open the app.
 
-`localhost` works without any extra setting because Neon allows it by default while you develop.
+`localhost` works without any extra setting because Neon allows it by default while you develop. Use Chrome or Edge for this local test: Safari does not keep sign-in cookies on a plain `http://localhost` address (the live `https` site works in Safari, which is the point of step 7.2).
 
 ## 6. Google sign-in (optional)
 

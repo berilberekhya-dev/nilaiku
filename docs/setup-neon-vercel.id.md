@@ -42,7 +42,7 @@ Urutannya penting: lakukan ini sebelum langkah 3.
 3. `npm install`, lalu `npm run dev`, lalu buka <http://localhost:5173>. Pilih **Kirim kode ke email**, ketik emailmu, lalu ketik kode enam angka yang masuk (cek juga folder spam). Kamu sudah masuk. Tambahkan satu semester, tunggu beberapa detik: chip-nya bertuliskan **Tersinkron ✓**.
 4. Buka aplikasinya di browser kedua (atau jendela pribadi), masuk dengan email yang sama: datanya muncul. Ini ujian sungguhan bahwa sinkronisasinya jalan. Perubahan di satu perangkat sampai ke perangkat lain dalam sekitar 30 detik, atau langsung saat aplikasi dibuka.
 
-`localhost` jalan tanpa pengaturan tambahan karena Neon mengizinkannya secara bawaan selama kamu mengembangkan.
+`localhost` jalan tanpa pengaturan tambahan karena Neon mengizinkannya secara bawaan selama kamu mengembangkan. Pakai Chrome atau Edge untuk uji lokal ini: Safari tidak menyimpan cookie masuk di alamat `http://localhost` biasa (situs online yang memakai `https` jalan di Safari, dan itulah tujuan langkah 7.2).
 
 ## 6. Masuk dengan Google (opsional)
 
