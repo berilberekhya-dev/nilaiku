@@ -64,4 +64,6 @@ Settings, Data: "Ekspor data (JSON)" saves everything in one file; "Impor data" 
 - Browser flows on a phone size and a laptop size in Chrome, the sign-in screens against a fake Neon (the real Neon client code talks to it), offline use and the live security headers against production builds with and without Neon settings, an axe accessibility audit of every page and dialog in both themes, and the same flows in WebKit.
 - Lighthouse on the production build (mobile profile): performance 90 to 100, accessibility 100.
 
-Not checked from here: a real Neon project (two devices syncing, the real emailed code, the real Data API with its row-level security), that sign-in stays on a real iPhone through the `/neon-auth` route, Google sign-in against real Google, and a physical iPhone.
+Checked against a real Neon project (Singapore, Postgres 18) from this computer through the dev server's `/neon-auth` address and a local HTTPS build in WebKit: the real emailed code, sign-up and sign-in cookies, tokens, the row-level security with two accounts, two devices syncing within the 30-second round, "Hapus akun" (it removes the data and the sign-in record) and the live security headers.
+
+Not checked from here: Vercel's rewrite passing the cookie on (the dev server's pass-through was used), that sign-in stays on a physical iPhone (Safari's cross-site cookie rules are not in Playwright's WebKit), and Google sign-in against real Google.

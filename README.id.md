@@ -64,4 +64,6 @@ Pengaturan, Data: "Ekspor data (JSON)" menyimpan semuanya dalam satu file; "Impo
 - Alur browser di ukuran HP dan laptop di Chrome, layar masuk dengan Neon palsu (kode klien Neon yang asli berbicara dengannya), pemakaian offline dan header keamanan pada build produksi dengan dan tanpa pengaturan Neon, audit aksesibilitas axe untuk setiap halaman dan dialog di dua tema, dan alur yang sama di WebKit.
 - Lighthouse pada build produksi (profil mobile): performa 90 sampai 100, aksesibilitas 100.
 
-Belum diperiksa dari sini: proyek Neon sungguhan (dua perangkat yang bersinkron, kode email sungguhan, Data API sungguhan dengan row level security-nya), bahwa proses masuk tetap bertahan di iPhone sungguhan lewat jalur `/neon-auth`, masuk dengan Google ke Google sungguhan, dan iPhone fisik.
+Sudah diperiksa pada proyek Neon sungguhan (Singapore, Postgres 18) dari komputer ini lewat alamat `/neon-auth` di server dev dan build HTTPS lokal di WebKit: kode email sungguhan, cookie daftar dan masuk, token, row level security dengan dua akun, dua perangkat yang bersinkron dalam putaran 30 detik, "Hapus akun" (menghapus data dan catatan masuknya) dan header keamanan.
+
+Belum diperiksa dari sini: `rewrite` Vercel yang meneruskan cookie (yang dipakai hanya penerusan di server dev), bahwa proses masuk bertahan di iPhone fisik (aturan cookie lintas situs Safari tidak ada di WebKit milik Playwright), dan masuk dengan Google ke Google sungguhan.
