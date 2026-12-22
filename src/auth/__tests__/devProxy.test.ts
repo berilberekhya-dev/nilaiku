@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createServer, type ViteDevServer } from 'vite';
 
-// While developing, the dev server hands /neon-auth on to Neon Auth (vercel.json does the same on
+// While developing, the dev server hands /neon-auth on to Neon Auth (api/neon-auth.ts does the same on
 // the live site). The cookie and the origin must reach Neon, and its Set-Cookie must come back.
 
 interface Seen {

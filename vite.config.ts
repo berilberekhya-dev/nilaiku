@@ -13,8 +13,7 @@ const { version } = JSON.parse(
 
 // `vite preview` (and so the browser tests of the production build) sends the same security headers
 // Vercel will send, read from the one place they are written down.
-const vercelText = readFileSync(new URL('./vercel.json', import.meta.url), 'utf8');
-const vercel = JSON.parse(vercelText) as {
+const vercel = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8')) as {
   headers: { source: string; headers: { key: string; value: string }[] }[];
 };
 const securityHeaders = Object.fromEntries(
@@ -22,7 +21,7 @@ const securityHeaders = Object.fromEntries(
 );
 
 // The address of Neon Auth (a public address, not a secret). The browser never uses it: it asks
-// this app's own /neon-auth, which is passed on here while developing and by vercel.json live.
+// this app's own /neon-auth, which is passed on here while developing and by api/neon-auth.ts live.
 const neonAuth = loadEnv(process.env.NODE_ENV ?? 'development', process.cwd(), '').NEON_AUTH_URL;
 const authProxy: Record<string, ProxyOptions> = neonAuth
   ? {
@@ -38,20 +37,6 @@ const authProxy: Record<string, ProxyOptions> = neonAuth
 export default defineConfig({
   define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(version) },
   plugins: [
-    {
-      // a live build with accounts but the sign-in address still a placeholder would ship an app
-      // that cannot sign anyone in: stop it here, with the way out
-      name: 'nilaiku-sign-in-address',
-      apply: 'build',
-      buildStart() {
-        const accounts = !!loadEnv('production', process.cwd(), 'VITE_').VITE_NEON_DATA_API_URL;
-        if (process.env.VERCEL && accounts && vercelText.includes('YOUR-NEON-AUTH-HOST')) {
-          this.error(
-            'vercel.json still says YOUR-NEON-AUTH-HOST. Put your Neon Auth URL there (docs/setup-neon-vercel.en.md, step 7.2).',
-          );
-        }
-      },
-    },
     react(),
     tailwindcss(),
     VitePWA({

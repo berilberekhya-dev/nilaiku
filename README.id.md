@@ -29,7 +29,7 @@ Database dan sistem masuknya memakai [Neon](https://neon.com) (gratis: sampai 10
 1. Buat proyek Neon gratis, nyalakan Better Auth dan Data API (dengan "Use Neon Auth"), lalu tempel [`neon/schema.sql`](neon/schema.sql) ke SQL Editor.
 2. Taruh **Data API URL** di `.env.local` sebagai `VITE_NEON_DATA_API_URL`, dan **Auth URL** sebagai `NEON_AUTH_URL` (salin dari `.env.example`). Keduanya alamat publik. Jangan pernah connection string atau password.
 3. Masuknya lewat kode enam angka yang dikirim ke email. Masuk dengan Google (opsional): pasang kunci Google milikmu sendiri di Neon Auth, lalu isi `VITE_GOOGLE_SIGN_IN=true`. Tombolnya tersembunyi sampai itu dilakukan.
-4. Taruh hasil build di Vercel (`vercel.json` sudah siap). Aplikasi meminta proses masuk lewat alamatnya sendiri `/neon-auth`, yang diteruskan ke Neon Auth oleh `vercel.json` (online) dan server dev (lokal): Safari membuang cookie dari situs lain, jadi kalau langsung ke Neon, di iPhone tidak akan tetap masuk. Taruh Auth URL di `vercel.json`, dan alamat situsnya di trusted domains Neon.
+4. Taruh hasil build di Vercel (`vercel.json` dan `.env.production` sudah siap; tidak perlu pengaturan di Vercel). Aplikasi meminta proses masuk lewat alamatnya sendiri `/neon-auth`, yang diteruskan ke Neon Auth oleh fungsi kecil (`api/neon-auth.ts`, online) dan server dev (lokal): Safari membuang cookie dari situs lain, jadi kalau langsung ke Neon, di iPhone tidak akan tetap masuk. `rewrite` biasa di Vercel tidak bisa: Neon Auth menolak header `X-Forwarded-Host` yang ditambahkan Vercel. Taruh Auth URL di bagian atas fungsi itu, Data API URL di `.env.production`, dan alamat situsnya di trusted domains Neon.
 
 Tidak ada yang diunggah atau dipasang dari repositori ini sampai pemiliknya bilang boleh.
 
@@ -66,4 +66,4 @@ Pengaturan, Data: "Ekspor data (JSON)" menyimpan semuanya dalam satu file; "Impo
 
 Sudah diperiksa pada proyek Neon sungguhan (Singapore, Postgres 18) dari komputer ini lewat alamat `/neon-auth` di server dev dan build HTTPS lokal di WebKit: kode email sungguhan, cookie daftar dan masuk, token, row level security dengan dua akun, dua perangkat yang bersinkron dalam putaran 30 detik, "Hapus akun" (menghapus data dan catatan masuknya) dan header keamanan.
 
-Belum diperiksa dari sini: `rewrite` Vercel yang meneruskan cookie (yang dipakai hanya penerusan di server dev), bahwa proses masuk bertahan di iPhone fisik (aturan cookie lintas situs Safari tidak ada di WebKit milik Playwright), dan masuk dengan Google ke Google sungguhan.
+Belum diperiksa dari sini: fungsi itu di Vercel sendiri (kodenya jalan di sini di balik tiruan yang menambahkan header Vercel), bahwa proses masuk bertahan di iPhone fisik (aturan cookie lintas situs Safari tidak ada di WebKit milik Playwright), dan masuk dengan Google ke Google sungguhan.

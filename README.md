@@ -29,7 +29,7 @@ The database and the sign-in are [Neon](https://neon.com) (free: up to 100 proje
 1. Create a free Neon project, turn on Better Auth and the Data API (with "Use Neon Auth"), then paste [`neon/schema.sql`](neon/schema.sql) into the SQL Editor.
 2. Put the **Data API URL** in `.env.local` as `VITE_NEON_DATA_API_URL`, and the **Auth URL** as `NEON_AUTH_URL` (copy `.env.example`). Both are public addresses. Never the connection string or a password.
 3. Sign-in is an emailed six-digit code. Optional Google sign-in: add your own Google keys in Neon Auth, then set `VITE_GOOGLE_SIGN_IN=true`. The button stays hidden until then.
-4. Host the built app on Vercel (`vercel.json` is ready). The app asks for sign-in through its own address `/neon-auth`, which `vercel.json` (live) and the dev server (local) hand on to Neon Auth: Safari drops the cookies of another website, so asking Neon directly would not stay signed in on an iPhone. Put the Auth URL in `vercel.json`, and the site's address in Neon's trusted domains.
+4. Host the built app on Vercel (`vercel.json` and `.env.production` are ready; no Vercel settings are needed). The app asks for sign-in through its own address `/neon-auth`, which a small function (`api/neon-auth.ts`, live) and the dev server (local) hand on to Neon Auth: Safari drops the cookies of another website, so asking Neon directly would not stay signed in on an iPhone. A plain Vercel rewrite does not work: Neon Auth turns away the `X-Forwarded-Host` header Vercel adds. Put the Auth URL at the top of that function, the Data API URL in `.env.production`, and the site's address in Neon's trusted domains.
 
 Nothing is deployed or pushed from this repository until the owner says so.
 
@@ -66,4 +66,4 @@ Settings, Data: "Ekspor data (JSON)" saves everything in one file; "Impor data" 
 
 Checked against a real Neon project (Singapore, Postgres 18) from this computer through the dev server's `/neon-auth` address and a local HTTPS build in WebKit: the real emailed code, sign-up and sign-in cookies, tokens, the row-level security with two accounts, two devices syncing within the 30-second round, "Hapus akun" (it removes the data and the sign-in record) and the live security headers.
 
-Not checked from here: Vercel's rewrite passing the cookie on (the dev server's pass-through was used), that sign-in stays on a physical iPhone (Safari's cross-site cookie rules are not in Playwright's WebKit), and Google sign-in against real Google.
+Not checked from here: the function on Vercel itself (its code ran here behind a stand-in that adds Vercel's headers), that sign-in stays on a physical iPhone (Safari's cross-site cookie rules are not in Playwright's WebKit), and Google sign-in against real Google.

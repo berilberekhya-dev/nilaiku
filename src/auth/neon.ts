@@ -7,7 +7,7 @@ const dataApiUrl = import.meta.env.VITE_NEON_DATA_API_URL as string | undefined;
 
 /**
  * Sign-in is asked through this app's own address, which hands the request on to Neon Auth
- * (vercel.json on the live site, vite.config.ts while developing). Safari drops the cookies of a
+ * (the function api/neon-auth.ts on the live site, vite.config.ts while developing). Safari drops the cookies of a
  * website that is not the one you are on, so asking Neon directly would not stay signed in.
  */
 export const AUTH_PATH = '/neon-auth';
