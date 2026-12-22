@@ -18,18 +18,18 @@ npm run build     # type check, then the production build in dist/
 npm run preview   # serve dist/ locally (this is where the service worker runs)
 ```
 
-Without Supabase settings the app is a local-only guest app. `npm run e2e` starts what it needs itself: two dev servers (guest-only, and one with a fake Supabase address) and a production build served with `vite preview` for the offline tests.
+Without Neon settings the app is a local-only guest app. `npm run e2e` starts what it needs itself: two dev servers (guest-only, and one with a fake Neon address) and two production builds served with `vite preview` (without and with Neon settings) for the offline and security-header tests.
 
-Browser tests run in Chrome (the one already installed) and in WebKit, the engine under every iPhone browser, as the stand-in for a real iPhone. Install WebKit once with `npx playwright install webkit`.
+Browser tests run in Chrome (the one already installed) and in WebKit, the engine under every iPhone browser, as the stand-in for a real iPhone. Install WebKit once with `npx playwright install webkit`. Use `--workers=2` for the whole suite: with more browsers at once a laptop gets slow enough for tests to time out.
 
 ## Setting up accounts, sync and hosting
 
-Step by step, with the exact menu names: [docs/setup-supabase-vercel.en.md](docs/setup-supabase-vercel.en.md) (Bahasa Indonesia: [docs/setup-supabase-vercel.id.md](docs/setup-supabase-vercel.id.md)). In short:
+The database and the sign-in are [Neon](https://neon.com) (free: up to 100 projects, none paused for being unused). Step by step for a beginner, with the exact menu names: [docs/setup-neon-vercel.en.md](docs/setup-neon-vercel.en.md) (Bahasa Indonesia: [docs/setup-neon-vercel.id.md](docs/setup-neon-vercel.id.md)). In short:
 
-1. Create a free Supabase project and run `supabase/migrations/0001_init.sql`, then `0002_delete_account.sql`, in its SQL editor.
-2. Put the **Project URL** and the **publishable key** (the old name is the `anon` public key) in `.env.local` (copy `.env.example`). Never the secret or service_role key, and never the database password.
-3. Optional Google sign-in: switch on the Google provider in Supabase, then set `VITE_GOOGLE_SIGN_IN=true`. The button stays hidden until then.
-4. Host the built app anywhere that serves static files; `vercel.json` is ready for Vercel (every path goes to `index.html`, `sw.js` is never cached, and the browser security headers are set). Add the host's address to the Supabase redirect URLs.
+1. Create a free Neon project, turn on Better Auth and the Data API (with "Use Neon Auth"), then paste [`neon/schema.sql`](neon/schema.sql) into the SQL Editor.
+2. Put the **Data API URL** in `.env.local` as `VITE_NEON_DATA_API_URL`, and the **Auth URL** as `NEON_AUTH_URL` (copy `.env.example`). Both are public addresses. Never the connection string or a password.
+3. Sign-in is an emailed six-digit code. Optional Google sign-in: add your own Google keys in Neon Auth, then set `VITE_GOOGLE_SIGN_IN=true`. The button stays hidden until then.
+4. Host the built app on Vercel (`vercel.json` is ready). The app asks for sign-in through its own address `/neon-auth`, which `vercel.json` (live) and the dev server (local) hand on to Neon Auth: Safari drops the cookies of another website, so asking Neon directly would not stay signed in on an iPhone. Put the Auth URL in `vercel.json`, and the site's address in Neon's trusted domains.
 
 Nothing is deployed or pushed from this repository until the owner says so.
 
@@ -37,19 +37,20 @@ Nothing is deployed or pushed from this repository until the owner says so.
 
 | Path               | What                                                           |
 | ------------------ | -------------------------------------------------------------- |
-| `src/lib/grading/` | Pure grade math. No React, Dexie or Supabase imports.          |
+| `src/lib/grading/` | Pure grade math. No React, Dexie or Neon imports.              |
 | `src/db/`          | Dexie (IndexedDB) schema, repositories, hooks, backup file.    |
-| `src/sync/`        | Outbox sync between Dexie and Supabase.                        |
-| `src/auth/`        | Supabase client, session, sign-in and sign-out.                |
+| `src/sync/`        | Outbox sync between Dexie and the Neon Data API.               |
+| `src/auth/`        | Neon Auth client, session, sign-in and sign-out.               |
 | `src/features/`    | One folder per screen.                                         |
 | `src/copy/id.ts`   | Every string the UI shows (Indonesian).                        |
-| `supabase/`        | SQL migrations and row-level-security tests.                   |
+| `neon/`            | The SQL file (tables, row rules) and its privacy tests.        |
 | `docs/`            | Setup guides (English and Indonesian).                         |
 | `e2e/`             | Playwright tests (flows, accessibility with axe, offline use). |
 
 How it works in a few lines:
 
 - Every change is written to the device and queued in an outbox. A sync engine uploads the queue (parents before children) and downloads what changed on the server; the server stamps its own time, so a wrong clock on a phone cannot reorder anything. Deletes are soft, so they sync and can be undone.
+- Sync runs on start, every 30 seconds while the app is on screen, when she comes back to it, when the connection returns, and shortly after a change. It rests while the app is hidden, because Neon's free plan counts the hours its database is awake. There is no live push between devices: a change on the phone reaches the laptop within about 30 seconds.
 - A row the database turns down for good is flagged and skipped (not dropped), so one bad row never stops the rest. A server row this version cannot read is skipped too and shows up as a note in Settings, Akun.
 - Rounding follows each course's own scale (two decimals by default; whole numbers too), and the needed-score advice agrees with the letter that is shown.
 
@@ -60,7 +61,7 @@ Settings, Data: "Ekspor data (JSON)" saves everything in one file; "Impor data" 
 ## Checks
 
 - Unit tests for the grade math (including property tests), the database, sync, backup, session handling and the copy tone.
-- Browser flows on a phone size and a laptop size in Chrome, the sign-in screens against a fake Supabase, offline use against the production build, an axe accessibility audit of every page and dialog in both themes, and the same flows in WebKit.
+- Browser flows on a phone size and a laptop size in Chrome, the sign-in screens against a fake Neon (the real Neon client code talks to it), offline use and the live security headers against production builds with and without Neon settings, an axe accessibility audit of every page and dialog in both themes, and the same flows in WebKit.
 - Lighthouse on the production build (mobile profile): performance 90 to 100, accessibility 100.
 
-Not checked from here: a real Supabase project (two devices syncing, the real email link, real row-level security via `supabase test db`, which needs Docker), Google sign-in against real Google, and a physical iPhone.
+Not checked from here: a real Neon project (two devices syncing, the real emailed code, the real Data API with its row-level security), that sign-in stays on a real iPhone through the `/neon-auth` route, Google sign-in against real Google, and a physical iPhone.

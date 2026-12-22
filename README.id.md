@@ -18,18 +18,18 @@ npm run build     # cek tipe, lalu build produksi di dist/
 npm run preview   # tampilkan dist/ secara lokal (di sinilah service worker jalan)
 ```
 
-Tanpa pengaturan Supabase, aplikasinya jalan sebagai aplikasi tamu yang hanya menyimpan di perangkat. `npm run e2e` menyalakan sendiri yang dibutuhkan: dua server dev (khusus tamu, dan satu dengan alamat Supabase palsu) dan build produksi lewat `vite preview` untuk tes offline.
+Tanpa pengaturan Neon, aplikasinya jalan sebagai aplikasi tamu yang hanya menyimpan di perangkat. `npm run e2e` menyalakan sendiri yang dibutuhkan: dua server dev (khusus tamu, dan satu dengan alamat Neon palsu) dan dua build produksi lewat `vite preview` (tanpa dan dengan pengaturan Neon) untuk tes offline dan header keamanan.
 
-Tes browser jalan di Chrome (yang sudah terpasang) dan di WebKit, mesin di balik semua browser iPhone, sebagai pengganti iPhone sungguhan. Pasang WebKit sekali dengan `npx playwright install webkit`.
+Tes browser jalan di Chrome (yang sudah terpasang) dan di WebKit, mesin di balik semua browser iPhone, sebagai pengganti iPhone sungguhan. Pasang WebKit sekali dengan `npx playwright install webkit`. Pakai `--workers=2` untuk seluruh tes: dengan lebih banyak browser sekaligus, laptop jadi cukup lambat sampai tes kehabisan waktu.
 
 ## Menyiapkan akun, sinkron dan hosting
 
-Langkah demi langkah dengan nama menu yang tepat: [docs/setup-supabase-vercel.id.md](docs/setup-supabase-vercel.id.md) (English: [docs/setup-supabase-vercel.en.md](docs/setup-supabase-vercel.en.md)). Singkatnya:
+Database dan sistem masuknya memakai [Neon](https://neon.com) (gratis: sampai 100 proyek, tidak ada yang di-pause karena lama tidak dipakai). Langkah demi langkah untuk pemula, dengan nama menu yang tepat: [docs/setup-neon-vercel.id.md](docs/setup-neon-vercel.id.md) (English: [docs/setup-neon-vercel.en.md](docs/setup-neon-vercel.en.md)). Singkatnya:
 
-1. Buat proyek Supabase gratis, lalu jalankan `supabase/migrations/0001_init.sql` dan sesudahnya `0002_delete_account.sql` di SQL editor-nya.
-2. Taruh **Project URL** dan **publishable key** (nama lamanya `anon` public key) di `.env.local` (salin dari `.env.example`). Jangan pernah key secret atau service_role, dan jangan pernah password database.
-3. Masuk dengan Google (opsional): nyalakan provider Google di Supabase, lalu isi `VITE_GOOGLE_SIGN_IN=true`. Tombolnya tersembunyi sampai itu dilakukan.
-4. Taruh hasil build di hosting mana pun yang melayani file statis; `vercel.json` sudah siap untuk Vercel (semua alamat diarahkan ke `index.html`, `sw.js` tidak pernah di-cache, dan header keamanan browser sudah diatur). Tambahkan alamat hosting itu ke Redirect URLs di Supabase.
+1. Buat proyek Neon gratis, nyalakan Better Auth dan Data API (dengan "Use Neon Auth"), lalu tempel [`neon/schema.sql`](neon/schema.sql) ke SQL Editor.
+2. Taruh **Data API URL** di `.env.local` sebagai `VITE_NEON_DATA_API_URL`, dan **Auth URL** sebagai `NEON_AUTH_URL` (salin dari `.env.example`). Keduanya alamat publik. Jangan pernah connection string atau password.
+3. Masuknya lewat kode enam angka yang dikirim ke email. Masuk dengan Google (opsional): pasang kunci Google milikmu sendiri di Neon Auth, lalu isi `VITE_GOOGLE_SIGN_IN=true`. Tombolnya tersembunyi sampai itu dilakukan.
+4. Taruh hasil build di Vercel (`vercel.json` sudah siap). Aplikasi meminta proses masuk lewat alamatnya sendiri `/neon-auth`, yang diteruskan ke Neon Auth oleh `vercel.json` (online) dan server dev (lokal): Safari membuang cookie dari situs lain, jadi kalau langsung ke Neon, di iPhone tidak akan tetap masuk. Taruh Auth URL di `vercel.json`, dan alamat situsnya di trusted domains Neon.
 
 Tidak ada yang diunggah atau dipasang dari repositori ini sampai pemiliknya bilang boleh.
 
@@ -37,19 +37,20 @@ Tidak ada yang diunggah atau dipasang dari repositori ini sampai pemiliknya bila
 
 | Lokasi             | Isi                                                                 |
 | ------------------ | ------------------------------------------------------------------- |
-| `src/lib/grading/` | Hitungan nilai murni. Tanpa React, Dexie atau Supabase.             |
+| `src/lib/grading/` | Hitungan nilai murni. Tanpa React, Dexie atau Neon.                 |
 | `src/db/`          | Skema Dexie (IndexedDB), repositori, hook, file cadangan.           |
-| `src/sync/`        | Sinkron lewat antrean (outbox) antara Dexie dan Supabase.           |
-| `src/auth/`        | Klien Supabase, sesi, masuk dan keluar.                             |
+| `src/sync/`        | Sinkron lewat antrean (outbox) antara Dexie dan Data API Neon.      |
+| `src/auth/`        | Klien Neon Auth, sesi, masuk dan keluar.                            |
 | `src/features/`    | Satu folder per layar.                                              |
 | `src/copy/id.ts`   | Semua teks yang tampil di aplikasi (Bahasa Indonesia).              |
-| `supabase/`        | Migrasi SQL dan tes aturan privasi baris.                           |
+| `neon/`            | File SQL (tabel, aturan baris) dan tes privasinya.                  |
 | `docs/`            | Panduan setup (Indonesia dan Inggris).                              |
 | `e2e/`             | Tes Playwright (alur, aksesibilitas dengan axe, pemakaian offline). |
 
 Cara kerjanya dalam beberapa baris:
 
 - Setiap perubahan ditulis ke perangkat dan dimasukkan ke antrean. Mesin sinkron mengunggah antrean (induk dulu, baru anak) dan mengunduh yang berubah di server; server memberi cap waktunya sendiri, jadi jam HP yang salah tidak bisa mengacaukan urutan. Penghapusan bersifat lunak, jadi ikut tersinkron dan bisa dibatalkan.
+- Sinkron jalan saat aplikasi dibuka, tiap 30 detik selama aplikasi terlihat di layar, saat kamu kembali ke aplikasi, saat koneksi kembali, dan sebentar setelah ada perubahan. Saat aplikasi tersembunyi, sinkron istirahat, karena paket gratis Neon menghitung jam database menyala. Tidak ada kiriman langsung antarperangkat: perubahan di HP sampai ke laptop dalam sekitar 30 detik.
 - Baris yang ditolak database untuk selamanya ditandai dan dilewati (bukan dibuang), jadi satu baris bermasalah tidak menghentikan yang lain. Baris di server yang tidak bisa dibaca versi ini juga dilewati dan muncul sebagai catatan di Pengaturan, Akun.
 - Pembulatan mengikuti skala tiap mata kuliah (dua desimal secara bawaan; bilangan bulat juga bisa), dan saran nilai yang dibutuhkan selalu cocok dengan huruf yang ditampilkan.
 
@@ -60,7 +61,7 @@ Pengaturan, Data: "Ekspor data (JSON)" menyimpan semuanya dalam satu file; "Impo
 ## Pemeriksaan
 
 - Tes unit untuk hitungan nilai (termasuk tes properti), database, sinkron, cadangan, penanganan sesi dan nada teks.
-- Alur browser di ukuran HP dan laptop di Chrome, layar masuk dengan Supabase palsu, pemakaian offline pada build produksi, audit aksesibilitas axe untuk setiap halaman dan dialog di dua tema, dan alur yang sama di WebKit.
+- Alur browser di ukuran HP dan laptop di Chrome, layar masuk dengan Neon palsu (kode klien Neon yang asli berbicara dengannya), pemakaian offline dan header keamanan pada build produksi dengan dan tanpa pengaturan Neon, audit aksesibilitas axe untuk setiap halaman dan dialog di dua tema, dan alur yang sama di WebKit.
 - Lighthouse pada build produksi (profil mobile): performa 90 sampai 100, aksesibilitas 100.
 
-Belum diperiksa dari sini: proyek Supabase sungguhan (dua perangkat yang bersinkron, email tautan sungguhan, row level security sungguhan lewat `supabase test db` yang butuh Docker), masuk dengan Google ke Google sungguhan, dan iPhone fisik.
+Belum diperiksa dari sini: proyek Neon sungguhan (dua perangkat yang bersinkron, kode email sungguhan, Data API sungguhan dengan row level security-nya), bahwa proses masuk tetap bertahan di iPhone sungguhan lewat jalur `/neon-auth`, masuk dengan Google ke Google sungguhan, dan iPhone fisik.
