@@ -158,6 +158,7 @@ async function drag(
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
   await page.mouse.down();
   await page.mouse.move(b.x + b.width / 2, b.y + dy, { steps: 15 });
+  await page.waitForTimeout(150); // the drop target is worked out on the next frame: letting go sooner drops on nothing
   await page.mouse.up();
 }
 
