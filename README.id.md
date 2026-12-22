@@ -50,7 +50,7 @@ Tidak ada yang diunggah atau dipasang dari repositori ini sampai pemiliknya bila
 Cara kerjanya dalam beberapa baris:
 
 - Setiap perubahan ditulis ke perangkat dan dimasukkan ke antrean. Mesin sinkron mengunggah antrean (induk dulu, baru anak) dan mengunduh yang berubah di server; server memberi cap waktunya sendiri, jadi jam HP yang salah tidak bisa mengacaukan urutan. Penghapusan bersifat lunak, jadi ikut tersinkron dan bisa dibatalkan.
-- Sinkron jalan saat aplikasi dibuka, tiap 30 detik selama aplikasi terlihat dan dipakai, saat kamu kembali ke aplikasi, saat koneksi kembali, dan sebentar setelah ada perubahan. Saat aplikasi tersembunyi atau 5 menit tidak disentuh, sinkron istirahat, karena paket gratis Neon menghitung jam database menyala. Tidak ada kiriman langsung antarperangkat: perubahan di HP sampai ke laptop dalam sekitar 30 detik.
+- Sinkron jalan saat aplikasi dibuka, tiap 30 detik selama aplikasi terlihat dan dipakai, saat kamu kembali ke aplikasi, saat koneksi kembali, dan sebentar setelah ada perubahan. Saat aplikasi tersembunyi atau 5 menit tidak disentuh, sinkron istirahat, karena paket gratis Neon menghitung jam database menyala. Tidak ada kiriman langsung antarperangkat (Realtime Neon masih beta dan belum mendukung row level security): perubahan di HP sampai ke laptop dalam sekitar 30 detik.
 - Baris yang ditolak database untuk selamanya ditandai dan dilewati (bukan dibuang), jadi satu baris bermasalah tidak menghentikan yang lain. Baris di server yang tidak bisa dibaca versi ini juga dilewati dan muncul sebagai catatan di Pengaturan, Akun.
 - Pembulatan mengikuti skala tiap mata kuliah (dua desimal secara bawaan; bilangan bulat juga bisa), dan saran nilai yang dibutuhkan selalu cocok dengan huruf yang ditampilkan.
 

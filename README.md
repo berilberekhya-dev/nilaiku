@@ -50,7 +50,7 @@ Nothing is deployed or pushed from this repository until the owner says so.
 How it works in a few lines:
 
 - Every change is written to the device and queued in an outbox. A sync engine uploads the queue (parents before children) and downloads what changed on the server; the server stamps its own time, so a wrong clock on a phone cannot reorder anything. Deletes are soft, so they sync and can be undone.
-- Sync runs on start, every 30 seconds while the app is on screen and in use, when she comes back to it, when the connection returns, and shortly after a change. It rests while the app is hidden or untouched for 5 minutes, because Neon's free plan counts the hours its database is awake. There is no live push between devices: a change on the phone reaches the laptop within about 30 seconds.
+- Sync runs on start, every 30 seconds while the app is on screen and in use, when she comes back to it, when the connection returns, and shortly after a change. It rests while the app is hidden or untouched for 5 minutes, because Neon's free plan counts the hours its database is awake. There is no live push between devices (Neon's Realtime is still beta and does not support row-level security yet): a change on the phone reaches the laptop within about 30 seconds.
 - A row the database turns down for good is flagged and skipped (not dropped), so one bad row never stops the rest. A server row this version cannot read is skipped too and shows up as a note in Settings, Akun.
 - Rounding follows each course's own scale (two decimals by default; whole numbers too), and the needed-score advice agrees with the letter that is shown.
 
