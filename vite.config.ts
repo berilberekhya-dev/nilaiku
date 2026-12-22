@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv, type ProxyOptions } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const { version } = JSON.parse(
@@ -19,6 +19,20 @@ const vercel = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url)
 const securityHeaders = Object.fromEntries(
   vercel.headers.find((h) => h.source === '/(.*)')!.headers.map((h) => [h.key, h.value]),
 );
+
+// The address of Neon Auth (a public address, not a secret). The browser never uses it: it asks
+// this app's own /neon-auth, which is passed on here while developing and by vercel.json live.
+const neonAuth = loadEnv(process.env.NODE_ENV ?? 'development', process.cwd(), '').NEON_AUTH_URL;
+const authProxy: Record<string, ProxyOptions> = neonAuth
+  ? {
+      '/neon-auth': {
+        target: new URL(neonAuth).origin,
+        changeOrigin: true,
+        rewrite: (path) =>
+          path.replace(/^\/neon-auth/, new URL(neonAuth).pathname.replace(/\/$/, '')),
+      },
+    }
+  : {};
 
 export default defineConfig({
   define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(version) },
@@ -43,17 +57,24 @@ export default defineConfig({
         icons: [
           { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          {
+            src: 'pwa-maskable-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
         ],
       },
       workbox: {
         // the whole app, so every page and toy also opens with no connection
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/neon-auth\//],
         cleanupOutdatedCaches: true,
       },
     }),
   ],
-  preview: { headers: securityHeaders },
+  server: { proxy: authProxy },
+  preview: { headers: securityHeaders, proxy: authProxy },
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
 });

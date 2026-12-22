@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-// The engine stays pure: no React, Dexie, Supabase or UI. The only non-relative import allowed
+// The engine stays pure: no React, Dexie, Neon or UI. The only non-relative import allowed
 // is a type-only import of the plain data types from db/types.
 const dir = fileURLToPath(new URL('..', import.meta.url));
 const files = readdirSync(dir).filter((f) => f.endsWith('.ts'));

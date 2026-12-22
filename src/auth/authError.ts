@@ -1,6 +1,6 @@
-// Supabase sends a failed or cancelled sign-in back to the app with the reason in the address:
-// "#error=access_denied&error_code=otp_expired&..." for a magic link, "?error=access_denied&..."
-// for Google. The sign-in page shows a kind message for it.
+// Neon Auth sends a failed or cancelled sign-in back to the app with the reason in the address,
+// for example "?error=access_denied" when she cancelled at Google. The sign-in page shows a kind
+// message for it.
 
 export type AuthErrorKind = 'expired' | 'cancelled' | 'other';
 
@@ -14,10 +14,8 @@ export function parseAuthError(search: string, hash: string): AuthErrorKind | nu
   });
   const error = params.get('error');
   if (!error) return null;
-  const description = (params.get('error_description') ?? '').toLowerCase();
-  if (params.get('error_code') === 'otp_expired' || /expired|invalid/.test(description)) {
-    return 'expired';
-  }
+  const said = `${error} ${params.get('error_description') ?? ''}`.toLowerCase();
+  if (/expired|invalid/.test(said)) return 'expired';
   return error === 'access_denied' ? 'cancelled' : 'other';
 }
 

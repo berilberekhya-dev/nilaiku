@@ -56,9 +56,9 @@ export function SignInPage() {
     if (!looksLikeEmail(address)) return setProblem(t.auth.invalidEmail);
     setBusy(true);
     setProblem(null);
-    const error = await auth.signInWithEmail(address);
+    const error = await auth.sendEmailCode(address);
     setBusy(false);
-    if (error) setProblem(t.auth.sendFailed);
+    if (error) setProblem(error === 'too many' ? t.auth.tooMany : t.auth.sendFailed);
     else setSentTo(address);
   };
   const withCode = async (e: FormEvent) => {

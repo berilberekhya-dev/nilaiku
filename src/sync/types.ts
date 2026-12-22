@@ -1,4 +1,4 @@
-/** The few Supabase calls the sync code uses, so tests can swap in a fake server. */
+/** The few Data API calls the sync code uses, so tests can swap in a fake server. */
 export interface SyncResult<T = unknown> {
   data?: T | null;
   /** `code` is Postgres' own error code when the database itself said no (empty for a dropped connection). */
@@ -20,18 +20,4 @@ export interface SyncClient {
       };
     };
   };
-}
-
-export interface RealtimeChannel {
-  on(
-    type: 'postgres_changes',
-    filter: { event: '*'; schema: 'public'; table: string; filter: string },
-    callback: () => void,
-  ): RealtimeChannel;
-  subscribe(): unknown;
-}
-
-export interface RealtimeClient {
-  channel(name: string): RealtimeChannel;
-  removeChannel(channel: unknown): unknown;
 }

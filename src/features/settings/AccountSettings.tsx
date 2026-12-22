@@ -31,9 +31,12 @@ export function AccountSettings() {
     setMessage(null);
     setTyped('');
   };
+  const signOut = async () => {
+    if (await auth.signOut()) setMessage(t.account.signOutFailed);
+  };
   const syncThenSignOut = async () => {
     await auth.syncNow();
-    if ((await db.outbox.count()) === 0) await auth.signOut();
+    if ((await db.outbox.count()) === 0) await signOut();
     else setMessage(t.account.stillPending);
   };
   const remove = async () => {
@@ -92,7 +95,7 @@ export function AccountSettings() {
               )}
               <Button
                 variant={pending > 0 ? 'secondary' : 'primary'}
-                onClick={() => void auth.signOut()}
+                onClick={() => void signOut()}
               >
                 {pending > 0 ? t.account.signOutAnyway : t.account.signOut}
               </Button>

@@ -22,12 +22,17 @@ function endLogin() {
 
 let signingOut = false;
 
-/** Sign-out she asked for: this device keeps nothing of the account. */
+/** Sign-out she asked for: this device keeps nothing of the account. Throws when the server could not be reached. */
 export async function signOutHere(serverSignOut: () => Promise<unknown>): Promise<void> {
   signingOut = true;
   try {
     engine?.stop(); // nothing may be uploaded while the device is being emptied
-    await serverSignOut();
+    try {
+      await serverSignOut();
+    } catch (e) {
+      engine?.start(); // still signed in on the server: nothing is removed here either
+      throw e;
+    }
     await clearLocalData();
     endLogin();
   } finally {

@@ -5,7 +5,8 @@ import { getUserId, readAccount, rememberAccount, setUserId } from '@/db/identit
 import { completeOnboarding, createSemester } from '@/db/repo';
 import { FakeServer } from '@/sync/__tests__/fakeServer';
 import { push } from '@/sync/push';
-import { loginLost, signOutHere } from '../session';
+import type { SyncEngine } from '@/sync/SyncEngine';
+import { currentEngine, loginLost, setEngine, signOutHere } from '../session';
 
 const ME = { id: '77777777-7777-4777-8777-777777777777', email: 'tes@example.com' };
 
@@ -87,12 +88,30 @@ describe('a sign-out she asked for', () => {
     await createSemester({ name: 'Belum terkirim' });
     let signalled: Promise<void> | undefined;
     await signOutHere(async () => {
-      // supabase announces SIGNED_OUT while the sign-out is still going on
+      // another tab or the auth library may announce the end while the sign-out is still going on
       signalled = loginLost();
       await signalled;
     });
     expect(await db.semesters.count()).toBe(0);
     expect(readAccount()).toBeNull();
     expect(getUserId()).toBe('guest');
+  });
+
+  it('removes nothing when the server cannot be reached, and keeps syncing', async () => {
+    const engine = { stop: vi.fn(), start: vi.fn() };
+    setEngine(engine as unknown as SyncEngine);
+    await createSemester({ name: 'Belum terkirim' });
+    await expect(
+      signOutHere(async () => {
+        throw new TypeError('Failed to fetch');
+      }),
+    ).rejects.toThrow('Failed to fetch');
+    expect(await db.semesters.count()).toBe(2);
+    expect(readAccount()).toEqual(ME);
+    expect(getUserId()).toBe(ME.id);
+    expect(engine.stop).toHaveBeenCalledOnce();
+    expect(engine.start).toHaveBeenCalledOnce();
+    expect(currentEngine()).toBe(engine);
+    setEngine(null);
   });
 });

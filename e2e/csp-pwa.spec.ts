@@ -20,7 +20,7 @@ test('the app runs under its security headers without one blocked request', asyn
   const csp = headers['content-security-policy'] ?? '';
   expect(csp).toContain("default-src 'self'");
   expect(csp).toContain("frame-ancestors 'none'");
-  expect(csp).toContain('https://*.supabase.co');
+  expect(csp).toContain('https://*.neon.tech');
   expect(headers['x-content-type-options']).toBe('nosniff');
   expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
 

@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { parseAuthError } from '../authError';
 
-// Supabase sends a failed or cancelled sign-in back to the app with the reason in the address.
+// Neon Auth sends a failed or cancelled sign-in back to the app with the reason in the address.
 describe('parseAuthError', () => {
-  it('knows an expired or used magic link (the reason is in the part after #)', () => {
+  it('knows an expired or used sign-in (the reason can be in the part after # too)', () => {
+    expect(parseAuthError('?error=token_expired', '')).toBe('expired');
     expect(
-      parseAuthError(
-        '',
-        '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired',
-      ),
+      parseAuthError('', '#error=access_denied&error_description=Link+is+invalid+or+expired'),
     ).toBe('expired');
   });
 
@@ -20,6 +18,7 @@ describe('parseAuthError', () => {
 
   it('calls any other failure "other"', () => {
     expect(parseAuthError('?error=server_error&error_description=boom', '')).toBe('other');
+    expect(parseAuthError('?error=state_mismatch', '')).toBe('other');
     expect(parseAuthError('', '#error=unexpected_failure')).toBe('other');
   });
 

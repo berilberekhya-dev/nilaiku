@@ -1,32 +1,33 @@
 import { db } from '@/db/db';
 import { pull } from './pull';
 import { push, retryRejected } from './push';
-import { subscribeToOwnRows } from './realtime';
 import { setSync } from './status';
-import type { RealtimeClient, SyncClient } from './types';
+import type { SyncClient } from './types';
 
 interface Options {
   intervalMs: number;
   /** Quiet time after a local write before uploading. */
   debounceMs: number;
-  /** Quiet time after a change from another device before downloading. */
-  realtimeDebounceMs: number;
   isOnline: () => boolean;
+  /** False while the app is not on screen. */
+  isVisible: () => boolean;
 }
 
 const DEFAULTS: Options = {
   intervalMs: 30_000,
   debounceMs: 2_000,
-  realtimeDebounceMs: 300,
   isOnline: () => typeof navigator === 'undefined' || navigator.onLine !== false,
+  isVisible: () => typeof document === 'undefined' || document.visibilityState !== 'hidden',
 };
 
 const looksOffline = (message: string) => /fetch|network|offline/i.test(message);
 
 /**
- * Keeps Dexie and Supabase in step: on start, every 30 seconds, when the connection comes back,
- * shortly after a local write, and early when another device changes something.
- * The UI never waits for any of it.
+ * Keeps Dexie and the Neon database in step: on start, every 30 seconds while the app is on
+ * screen, when she comes back to it, when the connection comes back, and shortly after a local
+ * write. The UI never waits for any of it.
+ * Nothing runs while the app is hidden: Neon's free plan counts the hours its database is awake,
+ * and a hidden app asking every 30 seconds would keep it awake all day.
  */
 export class SyncEngine {
   private opts: Options;
@@ -35,11 +36,9 @@ export class SyncEngine {
   private stopped = true;
   private debounce: ReturnType<typeof setTimeout> | null = null;
   private interval: ReturnType<typeof setInterval> | null = null;
-  private stopRealtime: (() => void) | null = null;
 
   constructor(
     private client: SyncClient,
-    private realtime: RealtimeClient | null,
     private userId: string,
     options: Partial<Options> = {},
   ) {
@@ -98,22 +97,22 @@ export class SyncEngine {
 
   private onWrite = () => void setTimeout(() => this.schedule(), 0); // after the write's transaction
   private onOnline = () => void this.syncNow();
+  /** She is back on the app (or it just came to the front): catch up with the other device. */
+  wake = () => {
+    if (this.opts.isVisible()) void this.syncNow();
+  };
   private onOffline = () => setSync({ status: 'offline' });
 
   start() {
     if (!this.stopped) return;
     this.stopped = false;
     void retryRejected().then(() => this.syncNow()); // every start gives turned-down rows one more go
-    this.interval = setInterval(() => void this.syncNow(), this.opts.intervalMs);
+    this.interval = setInterval(this.wake, this.opts.intervalMs);
     db.outbox.hook('creating', this.onWrite);
     if (typeof window !== 'undefined') {
       window.addEventListener('online', this.onOnline);
       window.addEventListener('offline', this.onOffline);
-    }
-    if (this.realtime) {
-      this.stopRealtime = subscribeToOwnRows(this.realtime, this.userId, () =>
-        this.schedule(this.opts.realtimeDebounceMs),
-      );
+      document.addEventListener('visibilitychange', this.wake);
     }
   }
 
@@ -126,8 +125,7 @@ export class SyncEngine {
     if (typeof window !== 'undefined') {
       window.removeEventListener('online', this.onOnline);
       window.removeEventListener('offline', this.onOffline);
+      document.removeEventListener('visibilitychange', this.wake);
     }
-    this.stopRealtime?.();
-    this.stopRealtime = null;
   }
 }

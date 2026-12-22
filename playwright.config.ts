@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 const PORT = 5173;
 const AUTH_PORT = 5174;
 const PREVIEW_PORT = 4173;
-const FAKE_SUPABASE = 'http://localhost:54321'; // never reached: auth.spec answers every request itself
+const FAKE_DATA_API = 'http://localhost:54321/neondb/rest/v1'; // never reached: auth.spec answers every request itself
 
 // Chromium runs in the Chrome already installed on the machine (no browser download); the Safari
 // projects run in WebKit, the engine under every iPhone browser, as the stand-in for a real iPhone.
@@ -30,7 +30,7 @@ export default defineConfig({
       use: { ...chrome, viewport: { width: 1280, height: 800 } },
     },
     {
-      // the same app, started with Supabase settings so the sign-in and sync screens are on
+      // the same app, started with Neon settings so the sign-in and sync screens are on
       name: 'auth',
       testMatch: /auth\.spec/,
       use: {
@@ -69,19 +69,19 @@ export default defineConfig({
   ],
   webServer: [
     {
-      // guest-only app: blank Supabase settings, whatever .env.local says
+      // guest-only app: blank Neon settings, whatever .env.local says
       command: `npm run dev -- --port ${PORT} --strictPort --bypass-lock`,
       url: `http://localhost:${PORT}`,
       reuseExistingServer: true,
-      env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' },
+      env: { VITE_NEON_DATA_API_URL: '', NEON_AUTH_URL: '' },
     },
     {
       command: `npm run dev -- --port ${AUTH_PORT} --strictPort --bypass-lock`,
       url: `http://localhost:${AUTH_PORT}`,
       reuseExistingServer: true,
       env: {
-        VITE_SUPABASE_URL: FAKE_SUPABASE,
-        VITE_SUPABASE_ANON_KEY: 'test-anon-key',
+        VITE_NEON_DATA_API_URL: FAKE_DATA_API,
+        NEON_AUTH_URL: '',
         VITE_GOOGLE_SIGN_IN: 'true',
       },
     },
@@ -90,7 +90,7 @@ export default defineConfig({
       url: `http://localhost:${PREVIEW_PORT}`,
       reuseExistingServer: false,
       timeout: 180_000,
-      env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' },
+      env: { VITE_NEON_DATA_API_URL: '', NEON_AUTH_URL: '' },
     },
   ],
 });

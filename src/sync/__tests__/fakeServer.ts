@@ -2,7 +2,7 @@ import type { SyncClient, SyncResult } from '../types';
 
 type Row = Record<string, unknown> & { id: string; updated_at: string };
 
-/** An in-memory stand-in for the Supabase tables: it keeps rows and stamps updated_at itself. */
+/** An in-memory stand-in for the server tables: it keeps rows and stamps updated_at itself. */
 export class FakeServer {
   tables: Record<string, Map<string, Row>> = {};
   /** Seconds since 2026-01-01; every write moves it forward, like the server clock. */
@@ -10,6 +10,8 @@ export class FakeServer {
   /** Set to make the next calls fail like a dropped connection. */
   failWith: string | null = null;
   upserts: { table: string; ids: string[] }[] = [];
+  /** How many downloads (selects) were asked for. */
+  pulls = 0;
   /** Ids the database turns down for good (row-level security, a broken constraint), like Postgres would. */
   rejectIds = new Set<string>();
   /** Like row-level security: an upsert onto a row that belongs to someone else is turned down. */
@@ -54,6 +56,7 @@ export class FakeServer {
           gte: (_col, since) => ({
             order: () => ({
               limit: async (n): Promise<SyncResult<Record<string, unknown>[]>> => {
+                this.pulls++;
                 if (this.failWith) return { error: { message: this.failWith } };
                 const data = this.rows(table)
                   .filter((r) => r.updated_at >= since)

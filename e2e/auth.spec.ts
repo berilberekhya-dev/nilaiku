@@ -2,147 +2,167 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { outboxCount } from './helpers';
 
-// Runs against a second copy of the app that has Supabase settings, with every Supabase request
-// answered here. It checks the screens and what the app sends; the real database is checked
-// by the security tests and by a live run with a real project.
+// Runs against a second copy of the app that has Neon settings, with every request to Neon
+// answered here: sign-in (through the app's own /neon-auth address, as on the live site) and the
+// Data API. It checks the screens and what the app sends; the real service is checked by a live
+// run with a real Neon project.
 
-const API = 'http://localhost:54321';
+const API = 'http://localhost:54321'; // the Data API host, never reached
+const REST_PATH = '/neondb/rest/v1';
 const USER = { id: '44444444-4444-4444-8444-444444444444', email: 'tes@example.com' };
-const CODE = '123456'; // the code the fake email carries
 const OTHER = { id: '55555555-5555-4555-8555-555555555555', email: 'lain@example.com' };
-const CORS = {
-  'access-control-allow-origin': '*',
-  'access-control-allow-headers': '*',
-  'access-control-allow-methods': '*',
+const CODE = '123456'; // the code the fake email carries
+
+const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+/** What the Data API checks: Neon Auth's token for this user (the fake does not sign it). */
+const jwt = (sub: string) => {
+  const now = Math.floor(Date.now() / 1000);
+  return `${b64({ alg: 'none', typ: 'JWT' })}.${b64({ sub, role: 'authenticated', iat: now, exp: now + 900 })}.x`;
 };
 
-/** The signed-in user as the fake server describes them; a Google sign-in brings her name. */
-const authUser = (name?: string) => ({
-  ...USER,
-  aud: 'authenticated',
-  app_metadata: {},
-  user_metadata: name ? { full_name: name } : {},
-  created_at: '2026-01-01T00:00:00Z',
-});
+interface Who {
+  id: string;
+  email: string;
+  name?: string;
+}
 
 interface Backend {
+  /** Who the sign-in service says is signed in (its cookie, in effect). */
+  session: Who | null;
+  /** The session a return from Google brings (asked for with the verifier in the address). */
+  googleReturn: Who | null;
+  /** "Who is signed in?" and "sign me out" fail like a dropped connection. */
+  offline: boolean;
+  /** Asking for a code gets "too many requests". */
+  tooMany: boolean;
   failWrites: boolean;
-  /** What a renewal of the login does: fine is not needed here, only the two ways it can fail. */
-  refresh: 'unreachable' | 'revoked' | null;
+  codes: string[];
+  verifies: { email: string; otp: string }[];
+  social: Record<string, unknown>[];
+  signOuts: number;
   posts: { table: string; rows: Record<string, unknown>[] }[];
-  otps: string[];
-  verifies: { email: string; token: string }[];
+  /** The Authorization header of every Data API request. */
+  tokens: (string | undefined)[];
   rpcs: string[];
 }
 
 async function mockBackend(page: Page): Promise<Backend> {
   const backend: Backend = {
+    session: null,
+    googleReturn: null,
+    offline: false,
+    tooMany: false,
     failWrites: false,
-    refresh: null,
-    posts: [],
-    otps: [],
+    codes: [],
     verifies: [],
+    social: [],
+    signOuts: 0,
+    posts: [],
+    tokens: [],
     rpcs: [],
   };
-  const json = (route: Route, status: number, body: unknown) =>
+  const json = (route: Route, status: number, body: unknown, headers: object = {}) =>
     route.fulfill({
       status,
-      headers: { ...CORS, 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify(body),
     });
-  await page.route(`${API}/**`, async (route) => {
+  const stamp = '2026-01-01T00:00:00.000Z';
+  const userOf = (w: Who) => ({
+    id: w.id,
+    email: w.email,
+    name: w.name ?? '',
+    emailVerified: true,
+    image: null,
+    createdAt: stamp,
+    updatedAt: stamp,
+  });
+
+  // sign-in, as Neon Auth answers it (Better Auth underneath), reached through the app's own address
+  await page.route('**/neon-auth/**', async (route) => {
     const req = route.request();
-    const { pathname } = new URL(req.url());
-    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
-    if (pathname === '/auth/v1/token') {
-      if (backend.refresh === 'unreachable') return route.abort('internetdisconnected');
-      return json(route, 400, {
-        error: 'invalid_grant',
-        error_description: 'Invalid Refresh Token: Already Used',
-      });
+    const url = new URL(req.url());
+    const path = url.pathname.replace(/^\/neon-auth/, '');
+    if (path === '/get-session') {
+      if (backend.offline) return route.abort('internetdisconnected');
+      if (url.searchParams.has('neon_auth_session_verifier') && backend.googleReturn) {
+        backend.session = backend.googleReturn;
+      }
+      const who = backend.session;
+      if (!who) return json(route, 200, null);
+      return json(
+        route,
+        200,
+        {
+          session: {
+            id: 'session-1',
+            token: 'opaque-session-token',
+            userId: who.id,
+            expiresAt: '2099-01-01T00:00:00.000Z',
+            createdAt: stamp,
+            updatedAt: stamp,
+          },
+          user: userOf(who),
+        },
+        { 'set-auth-jwt': jwt(who.id) },
+      );
     }
-    if (pathname === '/auth/v1/user') return json(route, 200, authUser());
-    if (pathname === '/auth/v1/verify') {
-      backend.verifies.push(req.postDataJSON());
-      if (req.postDataJSON().token !== CODE)
-        return json(route, 403, { msg: 'Token has expired or is invalid' });
-      return json(route, 200, {
-        access_token: 'a.b.c',
-        refresh_token: 'refresh',
-        token_type: 'bearer',
-        expires_in: 3600,
-        expires_at: Math.floor(Date.now() / 1000) + 3600,
-        user: authUser(),
-      });
+    if (path === '/email-otp/send-verification-otp') {
+      if (backend.tooMany) {
+        return json(route, 429, { code: 'RATE_LIMITED', message: 'Too many requests' });
+      }
+      backend.codes.push(req.postDataJSON().email);
+      return json(route, 200, { success: true });
     }
-    if (pathname === '/auth/v1/otp') {
-      backend.otps.push(req.postDataJSON().email);
-      return json(route, 200, {});
+    if (path === '/sign-in/email-otp') {
+      const body = req.postDataJSON() as { email: string; otp: string };
+      backend.verifies.push(body);
+      if (body.otp !== CODE)
+        return json(route, 400, { code: 'INVALID_OTP', message: 'Invalid OTP' });
+      backend.session = { ...USER, email: body.email };
+      return json(route, 200, { token: 'opaque-session-token', user: userOf(backend.session) });
     }
-    if (pathname === '/auth/v1/logout') return route.fulfill({ status: 204, headers: CORS });
-    if (pathname === '/rest/v1/rpc/delete_my_account') {
-      backend.rpcs.push('delete_my_account');
-      return route.fulfill({ status: 204, headers: CORS });
+    if (path === '/sign-in/social') {
+      backend.social.push(req.postDataJSON());
+      return json(route, 200, { url: `${API}/google`, redirect: true });
     }
-    if (pathname.startsWith('/rest/v1/')) {
-      const table = pathname.split('/').pop()!;
-      if (req.method() === 'GET') return json(route, 200, []);
-      if (backend.failWrites) return json(route, 500, { message: 'boom' });
-      backend.posts.push({ table, rows: req.postDataJSON() });
-      return json(route, 201, []);
+    if (path === '/sign-out') {
+      if (backend.offline) return route.abort('internetdisconnected');
+      backend.session = null;
+      backend.signOuts++;
+      return json(route, 200, { success: true });
     }
     return json(route, 404, {});
   });
+
+  // the Data API, which only ever sees the token
+  await page.route(`${API}/**`, async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    const cors = {
+      'access-control-allow-origin': '*',
+      'access-control-allow-methods': '*',
+      'access-control-allow-headers': req.headers()['access-control-request-headers'] ?? '*',
+    };
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    if (pathname === '/google') {
+      return route.fulfill({ status: 200, contentType: 'text/html', body: '<p>Google</p>' });
+    }
+    backend.tokens.push(req.headers()['authorization']);
+    if (pathname === `${REST_PATH}/rpc/delete_my_account`) {
+      backend.rpcs.push('delete_my_account');
+      return route.fulfill({ status: 204, headers: cors });
+    }
+    if (pathname.startsWith(`${REST_PATH}/`)) {
+      const table = pathname.split('/').pop()!;
+      if (req.method() === 'GET') return json(route, 200, [], cors);
+      if (backend.failWrites) return json(route, 500, { message: 'boom' }, cors);
+      backend.posts.push({ table, rows: req.postDataJSON() });
+      return json(route, 201, [], cors);
+    }
+    return json(route, 404, {}, cors);
+  });
   return backend;
-}
-
-/** Makes the app believe this account is signed in (supabase-js reads its session from storage). */
-function signIn(page: Page) {
-  const session = {
-    access_token: 'a.b.c',
-    refresh_token: 'refresh',
-    token_type: 'bearer',
-    expires_in: 86400,
-    expires_at: Math.floor(Date.now() / 1000) + 86400,
-    user: {
-      ...USER,
-      aud: 'authenticated',
-      app_metadata: {},
-      user_metadata: {},
-      created_at: '2026-01-01T00:00:00Z',
-    },
-  };
-  return page.addInitScript(
-    (s) => localStorage.setItem('sb-localhost-auth-token', JSON.stringify(s)),
-    session,
-  );
-}
-
-/** Puts a login into this browser's storage right now (the page must already be on the app's address). */
-function storeSession(page: Page, expiresInSeconds: number, user = USER) {
-  return page.evaluate(
-    ([seconds, u]) => {
-      const expires = Math.floor(Date.now() / 1000) + (seconds as number);
-      localStorage.setItem(
-        'sb-localhost-auth-token',
-        JSON.stringify({
-          access_token: 'a.b.c',
-          refresh_token: 'refresh',
-          token_type: 'bearer',
-          expires_in: 3600,
-          expires_at: expires,
-          user: {
-            ...(u as object),
-            aud: 'authenticated',
-            app_metadata: {},
-            user_metadata: {},
-            created_at: '2026-01-01T00:00:00Z',
-          },
-        }),
-      );
-    },
-    [expiresInSeconds, user] as const,
-  );
 }
 
 /** The header chip exists twice (phone header and desktop bar); this finds the one on screen. */
@@ -168,26 +188,53 @@ test('a new visitor meets the sign-in page first and can still try the app as a 
   await expect(page).toHaveURL((u) => u.pathname === '/mulai');
 });
 
-test('the magic link: checks the address, sends it, and says to look in the email', async ({
+test('the emailed code: checks the address, sends it, and says to look in the email', async ({
   page,
 }) => {
   const backend = await mockBackend(page);
   await page.goto('/masuk');
   await page.getByLabel('Email').fill('bukan-email');
-  await page.getByRole('button', { name: 'Masuk dengan email' }).click();
+  await page.getByRole('button', { name: 'Kirim kode ke email' }).click();
   await expect(page.getByText('Isi alamat email yang benar ya')).toBeVisible();
   await page.getByLabel('Email').fill('geva@example.com');
-  await page.getByRole('button', { name: 'Masuk dengan email' }).click();
+  await page.getByRole('button', { name: 'Kirim kode ke email' }).click();
   await expect(page.getByRole('heading', { name: 'Cek emailmu!' })).toBeVisible();
   await expect(page.getByText('geva@example.com')).toBeVisible();
-  expect(backend.otps).toEqual(['geva@example.com']);
+  expect(backend.codes).toEqual(['geva@example.com']);
 });
 
-test('signed in: the chip says synced, and sign-out warns about changes that are still waiting', async ({
+test('asking for codes too often says to wait a moment', async ({ page }) => {
+  const backend = await mockBackend(page);
+  backend.tooMany = true;
+  await page.goto('/masuk');
+  await page.getByLabel('Email').fill('geva@example.com');
+  await page.getByRole('button', { name: 'Kirim kode ke email' }).click();
+  await expect(page.getByText('Terlalu sering meminta kode')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Cek emailmu!' })).toBeHidden();
+});
+
+test('the code from the email signs her in, and a wrong code is said kindly', async ({ page }) => {
+  const backend = await mockBackend(page);
+  await page.goto('/masuk');
+  await page.getByLabel('Email').fill('tes@example.com');
+  await page.getByRole('button', { name: 'Kirim kode ke email' }).click();
+  await expect(page.getByRole('heading', { name: 'Cek emailmu!' })).toBeVisible();
+
+  await page.getByLabel('Kode dari email').fill('999999');
+  await page.getByRole('button', { name: 'Masuk dengan kode' }).click();
+  await expect(page.getByRole('alert')).toContainText('Kodenya belum cocok');
+
+  await page.getByLabel('Kode dari email').fill(CODE);
+  await page.getByRole('button', { name: 'Masuk dengan kode' }).click();
+  await expect(page).toHaveURL((u) => u.pathname === '/mulai'); // a new account still has to onboard
+  expect(backend.verifies.at(-1)).toEqual({ email: 'tes@example.com', otp: CODE });
+});
+
+test('signed in: the chip says synced, the Data API gets her token, and sign-out warns about changes that are still waiting', async ({
   page,
 }) => {
   const backend = await mockBackend(page);
-  await signIn(page);
+  backend.session = USER;
   await page.goto('/');
   await expect(page).toHaveURL((u) => u.pathname === '/mulai'); // a new account still has to onboard
   await finishOnboarding(page);
@@ -195,6 +242,14 @@ test('signed in: the chip says synced, and sign-out warns about changes that are
   expect(backend.posts.some((p) => p.table === 'profiles' && p.rows[0]!.user_id === USER.id)).toBe(
     true,
   );
+  // every request to the Data API carries Neon Auth's token for her, and nothing else identifies her
+  expect(backend.tokens.length).toBeGreaterThan(0);
+  for (const header of backend.tokens) {
+    const payload = JSON.parse(
+      Buffer.from(header!.replace('Bearer ', '').split('.')[1]!, 'base64url').toString(),
+    );
+    expect(payload).toMatchObject({ sub: USER.id, role: 'authenticated' });
+  }
 
   // the connection to the server fails: the change stays on the device and says so
   backend.failWrites = true;
@@ -213,6 +268,27 @@ test('signed in: the chip says synced, and sign-out warns about changes that are
   await expect(page.getByText(/Masih ada \d+ perubahan yang belum tersinkron/)).toBeVisible();
   await page.getByRole('button', { name: 'Keluar saja' }).click();
   await expect(page).toHaveURL((u) => u.pathname === '/masuk');
+  expect(backend.signOuts).toBe(1);
+});
+
+test('signing out without a connection removes nothing and says so', async ({ page }) => {
+  const backend = await mockBackend(page);
+  backend.session = USER;
+  await page.goto('/');
+  await finishOnboarding(page);
+  await page.getByRole('link', { name: 'Pengaturan' }).click();
+  await expect.poll(() => outboxCount(page)).toBe(0);
+
+  backend.offline = true;
+  await page.getByRole('button', { name: 'Keluar', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Keluar', exact: true }).click();
+  await expect(page.getByText('Belum bisa keluar')).toBeVisible();
+  await expect(page).toHaveURL((u) => u.pathname === '/pengaturan');
+
+  backend.offline = false; // back online: the same button now works
+  await page.getByRole('dialog').getByRole('button', { name: 'Keluar', exact: true }).click();
+  await expect(page).toHaveURL((u) => u.pathname === '/masuk');
+  expect(backend.signOuts).toBe(1);
 });
 
 test('guest data is offered to the new account, and goes up under the account id', async ({
@@ -228,7 +304,7 @@ test('guest data is offered to the new account, and goes up under the account id
   await page.getByRole('button', { name: 'Ke Beranda' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Tamu');
 
-  await signIn(page); // from now on the app finds a session, as after clicking the email link
+  backend.session = USER; // from now on the service says she is signed in
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Simpan data contoh ke akunmu?' })).toBeVisible();
   await page.getByRole('button', { name: 'Simpan ke akun' }).click();
@@ -242,7 +318,7 @@ test('deleting the account needs the word HAPUS and ends back at the sign-in pag
   page,
 }) => {
   const backend = await mockBackend(page);
-  await signIn(page);
+  backend.session = USER;
   await page.goto('/');
   await finishOnboarding(page);
   await page.getByRole('link', { name: 'Pengaturan' }).click();
@@ -253,12 +329,13 @@ test('deleting the account needs the word HAPUS and ends back at the sign-in pag
   await confirm.click();
   await expect(page).toHaveURL((u) => u.pathname === '/masuk');
   expect(backend.rpcs).toEqual(['delete_my_account']);
+  expect(backend.signOuts).toBe(1);
 });
 
 test('the sign-in page has no serious or critical accessibility problems', async ({ page }) => {
   await mockBackend(page);
   await page.goto('/masuk');
-  await expect(page.getByRole('button', { name: 'Masuk dengan email' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Kirim kode ke email' })).toBeVisible();
   await page.waitForFunction(() =>
     document
       .getAnimations()
@@ -276,18 +353,16 @@ test('the sign-in page has no serious or critical accessibility problems', async
   ).toEqual([]);
 });
 
-test('the Google button hands over to Google through Supabase', async ({ page }) => {
-  await mockBackend(page);
-  // the page leaves for Google: answer the hand-over ourselves and see what was asked
-  await page.route(`${API}/auth/v1/authorize*`, (route) =>
-    route.fulfill({ status: 200, contentType: 'text/html', body: '<p>Google</p>' }),
-  );
+test('the Google button hands over to Google through Neon Auth', async ({ page }) => {
+  const backend = await mockBackend(page);
   await page.goto('/masuk');
-  const asked = page.waitForRequest((r) => r.url().includes('/auth/v1/authorize'));
   await page.getByRole('button', { name: 'Masuk dengan Google' }).click();
-  const url = new URL((await asked).url());
-  expect(url.searchParams.get('provider')).toBe('google');
-  expect(url.searchParams.get('redirect_to')).toBe('http://localhost:5174/');
+  await expect(page).toHaveURL(`${API}/google`); // the page left for the address Neon Auth gave
+  expect(backend.social).toHaveLength(1);
+  expect(backend.social[0]).toMatchObject({
+    provider: 'google',
+    callbackURL: 'http://localhost:5174/',
+  });
 });
 
 // ---- what happens to the data she entered as a guest when she signs in ----
@@ -320,7 +395,7 @@ const guestSemesters = (page: Page) =>
 async function signInOverGuestData(page: Page) {
   const backend = await mockBackend(page);
   await guestWithSample(page);
-  await signIn(page);
+  backend.session = USER;
   await page.reload();
   const dialog = page.getByRole('dialog', { name: 'Simpan data contoh ke akunmu?' });
   await expect(dialog).toBeVisible();
@@ -372,19 +447,20 @@ test('"Simpan ke akun" moves the guest data to the account and uploads it', asyn
 test('signed in and onboarded: reloading a page keeps you on it, without waiting for the server', async ({
   page,
 }) => {
-  await mockBackend(page);
-  await page.goto('/masuk');
-  await storeSession(page, 86400);
+  const backend = await mockBackend(page);
+  backend.session = USER;
   await page.goto('/');
   await finishOnboarding(page);
   await page.goto('/nilai');
   await expect(page.getByRole('heading', { level: 1, name: 'Nilai' })).toBeVisible();
 
   // a slow connection: every answer from the server takes 4 seconds
-  await page.route(`${API}/**`, async (route) => {
+  const slow = async (route: Route) => {
     await new Promise((resolve) => setTimeout(resolve, 4000));
     await route.fallback();
-  });
+  };
+  await page.route('**/neon-auth/**', slow);
+  await page.route(`${API}/**`, slow);
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'Nilai' })).toBeVisible({
     timeout: 2500,
@@ -392,12 +468,11 @@ test('signed in and onboarded: reloading a page keeps you on it, without waiting
   await expect(page).toHaveURL((u) => u.pathname === '/nilai');
 });
 
-test('the login could not be renewed because the connection is down: the app still opens with her data', async ({
+test('the sign-in service cannot be reached because the connection is down: the app still opens with her data', async ({
   page,
 }) => {
   const backend = await mockBackend(page);
-  await page.goto('/masuk');
-  await storeSession(page, 86400);
+  backend.session = USER;
   await page.goto('/');
   await finishOnboarding(page);
   await page.evaluate(async () => {
@@ -406,9 +481,8 @@ test('the login could not be renewed because the connection is down: the app sti
     await api.createSemester({ name: 'Semester Offline' });
   });
 
-  // an hour later, no internet: the saved login has expired and cannot be renewed
-  backend.refresh = 'unreachable';
-  await storeSession(page, -3600);
+  // no internet: the sign-in cannot be checked, which is not the same as being signed out
+  backend.offline = true;
   await page.goto('/nilai');
   await expect(page.getByRole('link', { name: /Semester Offline/ })).toBeVisible();
   await expect(page).toHaveURL((u) => u.pathname === '/nilai');
@@ -430,8 +504,7 @@ const countRows = async (page: Page, table: 'semesters' | 'profiles') => {
 
 async function signedInAndOnboarded(page: Page) {
   const backend = await mockBackend(page);
-  await page.goto('/masuk');
-  await storeSession(page, 86400);
+  backend.session = USER;
   await page.goto('/');
   await finishOnboarding(page);
   return backend;
@@ -443,8 +516,7 @@ test('a login revoked elsewhere, with everything uploaded: this device is cleare
   const backend = await signedInAndOnboarded(page);
   await expect.poll(() => outboxCount(page)).toBe(0); // the profile is on the server
 
-  backend.refresh = 'revoked';
-  await storeSession(page, -3600);
+  backend.session = null;
   await page.goto('/nilai');
   await expect(page).toHaveURL((u) => u.pathname === '/masuk');
   await expect.poll(() => countRows(page, 'profiles')).toBe(0);
@@ -462,16 +534,14 @@ test('a login revoked elsewhere, with changes not uploaded yet: they stay, and t
       .nilaiku;
     await api.createSemester({ name: 'Belum terkirim' });
   });
-  backend.refresh = 'revoked';
-  await storeSession(page, -3600);
+  backend.session = null;
   await page.goto('/nilai');
   await expect(page).toHaveURL((u) => u.pathname === '/masuk');
   expect(await countRows(page, 'semesters')).toBe(1); // nothing was thrown away
 
   // someone signs in on this device: the leftover change is offered to them, not lost
   backend.failWrites = false;
-  backend.refresh = null;
-  await storeSession(page, 86400, OTHER);
+  backend.session = OTHER;
   await page.goto('/');
   const dialog = page.getByRole('dialog', { name: 'Simpan data contoh ke akunmu?' });
   await expect(dialog).toBeVisible();
@@ -490,16 +560,14 @@ test('a login revoked elsewhere, with changes not uploaded yet: they stay, and t
 
 // ---- coming back from the sign-in (the address says how it went) ----
 
-test('a magic link that has expired brings her back to the sign-in page with a kind message', async ({
+test('a code that has expired brings her back to the sign-in page with a kind message', async ({
   page,
 }) => {
   await mockBackend(page);
-  await page.goto(
-    '/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired',
-  );
-  await expect(page).toHaveURL((u) => u.pathname === '/masuk' && u.hash === '');
-  await expect(page.getByRole('alert')).toContainText('Tautan masuknya sudah kedaluwarsa');
-  await expect(page.getByRole('button', { name: 'Masuk dengan email' })).toBeVisible();
+  await page.goto('/?error=token_expired');
+  await expect(page).toHaveURL((u) => u.pathname === '/masuk' && u.search === '');
+  await expect(page.getByRole('alert')).toContainText('Kodenya sudah kedaluwarsa');
+  await expect(page.getByRole('button', { name: 'Kirim kode ke email' })).toBeVisible();
 });
 
 test('cancelling at Google says it was cancelled, and she can try again', async ({ page }) => {
@@ -510,39 +578,27 @@ test('cancelling at Google says it was cancelled, and she can try again', async 
   await expect(page.getByRole('button', { name: 'Masuk dengan Google' })).toBeVisible();
 });
 
-test('coming back from Google with a session signs her in, and her Google name is the nickname to start with', async ({
+test('coming back from Google signs her in, and her Google name is the nickname to start with', async ({
   page,
 }) => {
-  await mockBackend(page);
-  await page.route(`${API}/auth/v1/user`, (route) =>
-    route.fulfill({
-      status: 200,
-      headers: { ...CORS, 'content-type': 'application/json' },
-      body: JSON.stringify(authUser('Geva Putri Anindita')),
-    }),
-  );
-  await page.goto(
-    '/#access_token=a.b.c&refresh_token=refresh&expires_in=3600&token_type=bearer&provider_token=g',
-  );
-  await expect(page).toHaveURL((u) => u.pathname === '/mulai' && u.hash === '');
+  const backend = await mockBackend(page);
+  backend.googleReturn = { ...USER, name: 'Geva Putri Anindita' };
+  await page.goto('/?neon_auth_session_verifier=one-time-code');
+  await expect(page).toHaveURL((u) => u.pathname === '/mulai');
   await expect(page.getByLabel('Namamu')).toHaveValue('Geva');
 });
 
-// ---- the six-digit code: the way in for the app on an iPhone Home Screen ----
+// ---- the app is brought back to the front ----
 
-test('the code from the email signs her in without opening the link', async ({ page }) => {
-  const backend = await mockBackend(page);
-  await page.goto('/masuk');
-  await page.getByLabel('Email').fill('tes@example.com');
-  await page.getByRole('button', { name: 'Masuk dengan email' }).click();
-  await expect(page.getByRole('heading', { name: 'Cek emailmu!' })).toBeVisible();
+test('brought back to the front after the login ended elsewhere, the app signs this device out', async ({
+  page,
+}) => {
+  await page.clock.install();
+  const backend = await signedInAndOnboarded(page);
+  await expect.poll(() => outboxCount(page)).toBe(0);
 
-  await page.getByLabel('Kode dari email').fill('999999');
-  await page.getByRole('button', { name: 'Masuk dengan kode' }).click();
-  await expect(page.getByRole('alert')).toContainText('Kodenya belum cocok');
-
-  await page.getByLabel('Kode dari email').fill(CODE);
-  await page.getByRole('button', { name: 'Masuk dengan kode' }).click();
-  await expect(page).toHaveURL((u) => u.pathname === '/mulai'); // a new account still has to onboard
-  expect(backend.verifies.at(-1)).toMatchObject({ email: 'tes@example.com', token: CODE });
+  backend.session = null; // signed out on another device
+  await page.clock.fastForward('20:00'); // Neon's client remembers the answer for about 15 minutes; this is later
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page).toHaveURL((u) => u.pathname === '/masuk');
 });

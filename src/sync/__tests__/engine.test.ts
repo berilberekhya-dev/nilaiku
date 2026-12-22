@@ -4,34 +4,10 @@ import { setUserId } from '@/db/identity';
 import { createSemester, setScore, addItems, createCourse } from '@/db/repo';
 import { SyncEngine } from '../SyncEngine';
 import { setSync, useSyncStore } from '../status';
-import type { RealtimeClient } from '../types';
 import { FakeServer } from './fakeServer';
 
-class FakeRealtime implements RealtimeClient {
-  channels: { handlers: { table: string; filter: string; cb: () => void }[] }[] = [];
-  removed: unknown[] = [];
-  channel() {
-    const ch = {
-      handlers: [] as { table: string; filter: string; cb: () => void }[],
-      on(_t: 'postgres_changes', f: { table: string; filter: string }, cb: () => void) {
-        ch.handlers.push({ table: f.table, filter: f.filter, cb });
-        return ch;
-      },
-      subscribe: () => ch,
-    };
-    this.channels.push(ch);
-    return ch;
-  }
-  removeChannel(ch: unknown) {
-    this.removed.push(ch);
-  }
-  emit(table: string) {
-    for (const ch of this.channels) for (const h of ch.handlers) if (h.table === table) h.cb();
-  }
-}
-
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const FAST = { debounceMs: 10, realtimeDebounceMs: 5, intervalMs: 60_000 };
+const FAST = { debounceMs: 10, intervalMs: 60_000 };
 
 let server: FakeServer;
 let engine: SyncEngine | null;
@@ -47,13 +23,11 @@ afterEach(() => {
   setUserId('guest');
 });
 
-const make = (
-  opts: Partial<ConstructorParameters<typeof SyncEngine>[3]> = {},
-  realtime: RealtimeClient | null = null,
-) =>
-  (engine = new SyncEngine(server.client(), realtime, 'u1', {
+const make = (opts: Partial<ConstructorParameters<typeof SyncEngine>[2]> = {}) =>
+  (engine = new SyncEngine(server.client(), 'u1', {
     ...FAST,
     isOnline: () => true,
+    isVisible: () => true,
     ...opts,
   }));
 
@@ -217,20 +191,33 @@ describe('SyncEngine timing', () => {
   });
 });
 
-describe('realtime', () => {
-  it("listens to the student's own rows in every table and pulls early on a change", async () => {
-    const rt = new FakeRealtime();
-    make({}, rt).start();
-    await sleep(40);
-    const tables = rt.channels.flatMap((c) => c.handlers.map((h) => h.table)).sort();
-    expect(tables).toEqual(['components', 'courses', 'items', 'profiles', 'semesters', 'tasks']);
-    expect(rt.channels.every((c) => c.handlers.every((h) => h.filter === 'user_id=eq.u1'))).toBe(
-      true,
-    );
+describe('polling', () => {
+  it('asks the server again every interval while the app is on screen', async () => {
+    make({ intervalMs: 20 }).start();
+    await sleep(120);
+    expect(server.pulls).toBeGreaterThan(3);
+  });
 
+  it('stays quiet while the app is hidden, so the free database can sleep', async () => {
+    let visible = true;
+    const e = make({ intervalMs: 20, isVisible: () => visible });
+    e.start();
+    await sleep(60);
+    visible = false;
+    await sleep(40); // a run that was already under way finishes
+    const before = server.pulls;
+    await sleep(120);
+    expect(server.pulls).toBe(before);
+  });
+
+  it('catches up at once when she comes back to the app', async () => {
+    let visible = false;
+    const e = make({ isVisible: () => visible });
+    e.start();
+    await sleep(40);
     server.seed('semesters', [
       {
-        id: 'baru',
+        id: 'dari-laptop',
         user_id: 'u1',
         name: 'Dari laptop',
         order: 0,
@@ -241,17 +228,12 @@ describe('realtime', () => {
         deleted_at: null,
       },
     ]);
-    rt.emit('semesters');
+    e.wake(); // still hidden: nothing happens
+    await sleep(40);
+    expect(await db.semesters.get('dari-laptop')).toBeUndefined();
+    visible = true;
+    e.wake();
     await sleep(60);
-    expect(await db.semesters.get('baru')).toBeDefined();
-  });
-
-  it('removes its channels when stopped', async () => {
-    const rt = new FakeRealtime();
-    const e = make({}, rt);
-    e.start();
-    await sleep(20);
-    e.stop();
-    expect(rt.removed.length).toBe(rt.channels.length);
+    expect(await db.semesters.get('dari-laptop')).toBeDefined();
   });
 });
