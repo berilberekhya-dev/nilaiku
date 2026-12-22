@@ -11,6 +11,9 @@ interface Options {
   isOnline: () => boolean;
   /** False while the app is not on screen. */
   isVisible: () => boolean;
+  /** Nobody touched the app for this long: it stops asking until someone does. */
+  idleMs: number;
+  now: () => number;
 }
 
 const DEFAULTS: Options = {
@@ -18,6 +21,8 @@ const DEFAULTS: Options = {
   debounceMs: 2_000,
   isOnline: () => typeof navigator === 'undefined' || navigator.onLine !== false,
   isVisible: () => typeof document === 'undefined' || document.visibilityState !== 'hidden',
+  idleMs: 5 * 60_000,
+  now: () => Date.now(),
 };
 
 const looksOffline = (message: string) => /fetch|network|offline/i.test(message);
@@ -26,14 +31,15 @@ const looksOffline = (message: string) => /fetch|network|offline/i.test(message)
  * Keeps Dexie and the Neon database in step: on start, every 30 seconds while the app is on
  * screen, when she comes back to it, when the connection comes back, and shortly after a local
  * write. The UI never waits for any of it.
- * Nothing runs while the app is hidden: Neon's free plan counts the hours its database is awake,
- * and a hidden app asking every 30 seconds would keep it awake all day.
+ * Nothing runs while the app is hidden or untouched for 5 minutes: Neon's free plan counts the hours
+ * its database is awake, and an app asking every 30 seconds would keep it awake all day.
  */
 export class SyncEngine {
   private opts: Options;
   private running = false;
   private again = false;
   private stopped = true;
+  private lastTouch = 0;
   private debounce: ReturnType<typeof setTimeout> | null = null;
   private interval: ReturnType<typeof setInterval> | null = null;
 
@@ -97,22 +103,38 @@ export class SyncEngine {
 
   private onWrite = () => void setTimeout(() => this.schedule(), 0); // after the write's transaction
   private onOnline = () => void this.syncNow();
-  /** She is back on the app (or it just came to the front): catch up with the other device. */
+  /** Someone is using the app. The first touch after a quiet spell catches up with the other device. */
+  touch = () => {
+    const wasIdle = this.opts.now() - this.lastTouch >= this.opts.idleMs;
+    this.lastTouch = this.opts.now();
+    if (wasIdle) this.wake();
+  };
+  /** Asks the server, but only while someone is looking at the app and using it. */
   wake = () => {
-    if (this.opts.isVisible()) void this.syncNow();
+    if (this.opts.isVisible() && this.opts.now() - this.lastTouch < this.opts.idleMs) {
+      void this.syncNow();
+    }
+  };
+  private onVisible = () => {
+    if (!this.opts.isVisible()) return;
+    this.lastTouch = this.opts.now(); // coming back to the app counts as using it
+    this.wake();
   };
   private onOffline = () => setSync({ status: 'offline' });
 
   start() {
     if (!this.stopped) return;
     this.stopped = false;
+    this.lastTouch = this.opts.now();
     void retryRejected().then(() => this.syncNow()); // every start gives turned-down rows one more go
     this.interval = setInterval(this.wake, this.opts.intervalMs);
     db.outbox.hook('creating', this.onWrite);
     if (typeof window !== 'undefined') {
       window.addEventListener('online', this.onOnline);
       window.addEventListener('offline', this.onOffline);
-      document.addEventListener('visibilitychange', this.wake);
+      document.addEventListener('visibilitychange', this.onVisible);
+      for (const type of ['pointerdown', 'keydown', 'scroll'])
+        document.addEventListener(type, this.touch, { passive: true, capture: true });
     }
   }
 
@@ -125,7 +147,9 @@ export class SyncEngine {
     if (typeof window !== 'undefined') {
       window.removeEventListener('online', this.onOnline);
       window.removeEventListener('offline', this.onOffline);
-      document.removeEventListener('visibilitychange', this.wake);
+      document.removeEventListener('visibilitychange', this.onVisible);
+      for (const type of ['pointerdown', 'keydown', 'scroll'])
+        document.removeEventListener(type, this.touch, { capture: true });
     }
   }
 }

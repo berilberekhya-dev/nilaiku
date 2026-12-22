@@ -236,4 +236,32 @@ describe('polling', () => {
     await sleep(60);
     expect(await db.semesters.get('dari-laptop')).toBeDefined();
   });
+
+  it('stops asking when nobody has touched the app for a while, and catches up on the first touch', async () => {
+    const e = make({ intervalMs: 20, idleMs: 100 });
+    e.start();
+    await sleep(60);
+    expect(server.pulls).toBeGreaterThan(1);
+    await sleep(160); // past the idle time: a run that was under way has finished
+    const before = server.pulls;
+    await sleep(120);
+    expect(server.pulls).toBe(before); // nobody is using it: the free database may sleep
+
+    server.seed('semesters', [
+      {
+        id: 'dari-laptop',
+        user_id: 'u1',
+        name: 'Dari laptop',
+        order: 0,
+        academic_year: null,
+        term: null,
+        target_ips: null,
+        color: 'sky',
+        deleted_at: null,
+      },
+    ]);
+    e.touch();
+    await sleep(60);
+    expect(await db.semesters.get('dari-laptop')).toBeDefined();
+  });
 });
