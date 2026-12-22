@@ -16,6 +16,7 @@ const seen: Seen[] = [];
 let upstream: Server;
 let dev: ViteDevServer;
 let devPort: number;
+let upstreamPort: number;
 
 beforeAll(async () => {
   upstream = listen((req, res) => {
@@ -30,7 +31,7 @@ beforeAll(async () => {
     res.end('null');
   });
   await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
-  const upstreamPort = (upstream.address() as AddressInfo).port;
+  upstreamPort = (upstream.address() as AddressInfo).port;
   process.env.NEON_AUTH_URL = `http://127.0.0.1:${upstreamPort}/neondb/auth`;
   dev = await createServer({
     configFile: 'vite.config.ts',
@@ -77,7 +78,7 @@ describe('the dev server hands /neon-auth on to Neon Auth', () => {
       cookie: '__Secure-neon-auth.session_token=old',
       origin: 'http://localhost:5173',
     });
-    expect(seen.at(-1)!.host).toMatch(/^127\.0\.0\.1:/); // addressed to Neon, not to the dev server
+    expect(seen.at(-1)!.host).toBe(`127.0.0.1:${upstreamPort}`); // addressed to Neon, not to the dev server
   });
 
   it('leaves every other address to the app', async () => {
